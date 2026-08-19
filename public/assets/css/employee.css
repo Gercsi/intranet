@@ -1,0 +1,73 @@
+.portal-search { display: flex; margin-bottom: 1.75rem; padding: .6rem; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
+.portal-search:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 .2rem rgb(18 61 100 / 10%); }
+.portal-search .form-control { min-height: 2.8rem; padding-inline: .65rem; border: 0; box-shadow: none; }
+.portal-search .btn { flex: 0 0 auto; }
+.portal-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(18rem, .9fr); gap: 2rem; align-items: start; }
+.portal-primary, .portal-rail { min-width: 0; }
+.portal-rail { display: grid; gap: 1.5rem; }
+.featured-story { position: relative; display: grid; min-height: 20rem; grid-template-columns: minmax(0, 1.35fr) minmax(16rem, .8fr); overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.featured-story-media { min-height: 18rem; background: var(--color-surface-strong); }
+.featured-story-media img { width: 100%; height: 100%; object-fit: cover; }
+.featured-story-body { display: flex; padding: clamp(1.4rem, 3vw, 2.25rem); flex-direction: column; justify-content: center; }
+.featured-story-body h2 { font-size: clamp(1.5rem, 2.4vw, 2rem); }
+.story-meta { color: var(--color-text-muted); font-size: .8rem; }
+.story-kicker { margin-bottom: .6rem; color: var(--color-primary); font-size: .74rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.news-list { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.news-list-item { position: relative; display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; padding: 1rem; border-bottom: 1px solid var(--color-border); }
+.news-list-item:last-child { border-bottom: 0; }
+.news-list-thumb { width: 8rem; aspect-ratio: 16 / 10; object-fit: cover; background: var(--color-surface-strong); border-radius: var(--radius-sm); }
+.news-list-placeholder { display: grid; width: 8rem; aspect-ratio: 16 / 10; place-items: center; color: var(--color-text-subtle); background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius-sm); font-size: .72rem; text-transform: uppercase; }
+.news-list-item h3 { margin: .1rem 0 .25rem; font-size: 1.06rem; }
+.news-list-item p { display: -webkit-box; margin: .35rem 0 0; overflow: hidden; color: var(--color-text-muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.quick-links { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.quick-links a { display: flex; min-height: 3rem; padding: .7rem 1rem; align-items: center; justify-content: space-between; color: var(--color-text); border-bottom: 1px solid var(--color-border); text-decoration: none; }
+.quick-links a:last-child { border-bottom: 0; }
+.quick-links a::after { color: var(--color-text-subtle); content: "›"; font-size: 1.2rem; }
+.quick-links a:hover { color: var(--color-primary); background: var(--color-surface-muted); }
+.compact-events { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.compact-event { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: .9rem; padding: .9rem 1rem; border-bottom: 1px solid var(--color-border); }
+.compact-event:last-child { border-bottom: 0; }
+.compact-event-date { color: var(--color-primary); text-align: center; }
+.compact-event-date strong { display: block; font-size: 1.45rem; line-height: 1; }
+.compact-event-date span { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.compact-event h3 { margin: 0 0 .15rem; font-size: .95rem; }
+.event-list { display: grid; gap: .8rem; }
+.event-list-card { position: relative; display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; gap: 1rem; padding: 1.1rem; align-items: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.event-date-block { padding-right: 1rem; color: var(--color-primary); border-right: 1px solid var(--color-border); text-align: center; }
+.event-date-block strong { display: block; font-size: 1.7rem; line-height: 1; }
+.event-date-block span { font-size: .7rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.event-list-card h2 { margin: 0 0 .3rem; font-size: 1.08rem; }
+.event-capacity { min-width: 8rem; color: var(--color-text-muted); font-size: .8rem; text-align: right; }
+.news-detail, .event-detail { max-width: var(--article-max); }
+.article-header { margin-bottom: 1.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--color-border); }
+.article-header h1 { max-width: 48rem; }
+.news-detail-image, .event-detail-image { display: block; width: 100%; max-height: 34rem; object-fit: cover; border-radius: var(--radius-md); }
+.news-rich-content { overflow-wrap: anywhere; font-size: 1rem; line-height: 1.75; }
+.news-rich-content > :first-child { margin-top: 0; }
+.news-rich-content img, .news-rich-content table { max-width: 100%; }
+.news-rich-content table { display: block; overflow-x: auto; border-collapse: collapse; }
+.news-rich-content th, .news-rich-content td { padding: .5rem; border: 1px solid var(--color-border); }
+.news-rich-content pre { max-width: 100%; padding: 1rem; overflow-x: auto; background: var(--color-surface-muted); border-radius: var(--radius-sm); }
+.acknowledgement-panel { padding: 1.25rem; background: var(--color-warning-soft); border: 1px solid #e6ce9c; border-radius: var(--radius-md); }
+.ticket-view-tabs { padding-bottom: .25rem; scrollbar-width: thin; }
+.ticket-table .ticket-title { max-width: 34rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ticket-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+.ticket-main, .ticket-meta { min-width: 0; }
+.ticket-description { overflow-wrap: anywhere; white-space: normal; }
+.ticket-meta-list { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .55rem 1rem; margin: 0 0 1rem; }
+.ticket-meta-list dt { color: var(--color-text-muted); font-size: .78rem; font-weight: 600; }
+.ticket-meta-list dd { margin: 0; overflow-wrap: anywhere; }
+.ticket-timeline { position: relative; padding-left: 1.25rem; }
+.ticket-timeline::before { position: absolute; inset: .25rem auto .25rem .3rem; width: 1px; content: ""; background: var(--color-border-strong); }
+.timeline-item { position: relative; padding: 0 0 1.35rem .45rem; overflow-wrap: anywhere; }
+.timeline-item::before { position: absolute; top: .28rem; left: -1.28rem; width: .58rem; height: .58rem; border: 2px solid var(--color-surface); border-radius: 50%; content: ""; background: var(--color-primary); box-shadow: 0 0 0 1px var(--color-border-strong); }
+.internal-note { padding: .7rem; background: var(--color-warning-soft); border-left: 3px solid #b9832f; border-radius: var(--radius-sm); }
+.event-meta { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .5rem 1rem; }
+.event-meta dt { color: var(--color-text-muted); font-weight: 600; }
+.event-meta dd { margin: 0; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); }
+.calendar-heading { padding: .6rem; color: var(--color-text-muted); background: var(--color-surface-muted); border-right: 1px solid var(--color-border); font-size: .75rem; font-weight: 700; text-align: center; }
+.calendar-day { min-width: 7rem; min-height: 8rem; padding: .5rem; background: #fff; border-top: 1px solid var(--color-border); border-right: 1px solid var(--color-border); }
+.calendar-empty { background: var(--color-surface-muted); }
+.calendar-event { display: block; margin-bottom: .3rem; padding: .25rem; color: var(--color-primary); background: var(--color-primary-soft); border-left: 2px solid var(--color-primary); border-radius: 2px; font-size: .72rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
+.notification-list { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }

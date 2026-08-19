@@ -1,0 +1,27 @@
+.admin-navigation { display: grid; gap: .3rem; }
+.admin-nav-link, .admin-nav-group summary, .admin-nav-group a { color: var(--color-admin-nav-text); text-decoration: none; }
+.admin-nav-link { display: block; padding: .62rem .7rem; border-radius: var(--radius-sm); }
+.admin-nav-link:hover, .admin-nav-link.active { color: #fff; background: #315069; }
+.admin-nav-group { border-top: 1px solid #3a5062; }
+.admin-nav-group summary { position: relative; padding: .85rem .7rem .55rem; cursor: pointer; font-size: .72rem; font-weight: 700; letter-spacing: .08em; list-style: none; text-transform: uppercase; }
+.admin-nav-group summary::-webkit-details-marker { display: none; }
+.admin-nav-group summary::after { position: absolute; right: .75rem; color: var(--color-admin-nav-muted); content: "+"; }
+.admin-nav-group[open] summary::after { content: "−"; }
+.admin-nav-group > div { display: grid; padding-bottom: .5rem; }
+.admin-nav-group a { padding: .48rem .7rem .48rem 1rem; border-left: 2px solid transparent; font-size: .84rem; }
+.admin-nav-group a:hover { color: #fff; background: #2a455b; border-left-color: #b7d3e8; }
+.admin-shell .card { border-radius: var(--radius-md); }
+.admin-shell .card-body { padding: 1.1rem; }
+.admin-shell .h2 { font-size: 1.65rem; }
+.admin-shell .display-6 { font-size: 1.9rem; }
+.admin-shell .nav-pills { padding: .3rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.admin-shell .nav-pills .nav-link { min-height: 2.35rem; padding: .45rem .75rem; font-size: .82rem; }
+.admin-ticket-tabs, .identity-admin-tabs { position: sticky; top: calc(var(--header-height) + .25rem); z-index: 1010; background: rgb(243 245 247 / 97%); scrollbar-width: thin; }
+.admin-shell .form-control, .admin-shell .form-select { min-height: 2.45rem; font-size: .88rem; }
+.admin-shell textarea.form-control { min-height: auto; }
+.admin-shell .btn { min-height: 2.4rem; }
+.admin-shell .list-group-item { padding-block: .65rem; }
+.admin-news-table td, .event-admin-table td { vertical-align: middle; }
+.organization-node { padding-left: min(calc(var(--org-depth) * 1.35rem), 10rem); }
+.organization-indent { width: .5rem; height: 1.35rem; border-bottom: 1px solid var(--color-border-strong); border-left: 1px solid var(--color-border-strong); }
+.admin-form-width { max-width: 68rem; }

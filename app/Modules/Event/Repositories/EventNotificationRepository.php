@@ -1,0 +1,10 @@
+<?php
+declare(strict_types=1);
+namespace Intranet\Modules\Event\Repositories;
+use Intranet\Core\Database\Connection;
+final class EventNotificationRepository
+{
+    public function __construct(private readonly Connection $connection){}
+    /** @param array<string,mixed> $payload @param list<int>|null $users */ public function emit(string $type,int $event,array $payload=[],?array $users=null):void{$p=$this->connection->pdo();$encoded=json_encode($payload+['event_id'=>$event],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);$q=$p->prepare("INSERT INTO outbox_events(event_id,event_type,aggregate_type,aggregate_id,payload,occurred_at,available_at) VALUES (:uuid,:type,'event',:event,:payload,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))");$q->execute(['uuid'=>$this->uuid(),'type'=>$type,'event'=>(string)$event,'payload'=>$encoded]);$n=$p->prepare("INSERT INTO notifications(type,source_type,source_id,translation_key,translation_parameters,priority,created_at) VALUES (:type,'event',:event,:translation,:payload,'normal',UTC_TIMESTAMP(6))");$n->execute(['type'=>$type,'event'=>(string)$event,'translation'=>$type,'payload'=>$encoded]);$notification=(int)$p->lastInsertId();if($users===null){$sql=match($type){'event.published'=>'SELECT user_id FROM event_audience_recipients WHERE event_id=:event AND audience_type=\'visibility\'','event.changed','event.cancelled'=>'SELECT user_id FROM event_registrations WHERE event_id=:event AND status IN (\'registered\',\'waitlisted\')',default=>'SELECT organizer_user_id user_id FROM events WHERE id=:event'};$r=$p->prepare($sql);$r->execute(compact('event'));$users=array_map('intval',$r->fetchAll(\PDO::FETCH_COLUMN));}$recipient=$p->prepare('INSERT IGNORE INTO notification_recipients(notification_id,user_id,created_at) VALUES (?,?,UTC_TIMESTAMP(6))');foreach(array_unique($users) as $user)if($user>0)$recipient->execute([$notification,$user]);}
+    private function uuid():string{$b=random_bytes(16);$b[6]=chr((ord($b[6])&15)|64);$b[8]=chr((ord($b[8])&63)|128);$h=bin2hex($b);return substr($h,0,8).'-'.substr($h,8,4).'-'.substr($h,12,4).'-'.substr($h,16,4).'-'.substr($h,20);}
+}

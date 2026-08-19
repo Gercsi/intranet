@@ -1,0 +1,1 @@
+<div class="card border-0 shadow-sm rounded-4"><div class="card-body p-5 text-center"><div class="empty-state-mark mx-auto mb-3">?</div><h1 class="h3"><?= $e($t('error.not_found')) ?></h1></div></div>

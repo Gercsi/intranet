@@ -1,0 +1,1 @@
+<div class="card border-0 shadow-sm rounded-4"><div class="card-body p-5 text-center"><div class="error-mark mx-auto mb-3">!</div><h1 class="h3 mb-4"><?= $e($t('error.operation')) ?></h1><a class="btn btn-primary" href="<?= $e($backUrl) ?>"><?= $e($t('error.back')) ?></a></div></div>

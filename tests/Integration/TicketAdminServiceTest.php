@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use Intranet\Core\Audit\AuditLogger;
+use Intranet\Core\Auth\AuthContext;
+use Intranet\Core\Auth\UserIdentity;
+use Intranet\Core\Authorization\Authorizer;
+use Intranet\Core\Authorization\PermissionGrantRepository;
+use Intranet\Modules\Ticket\Exceptions\TicketValidationException;
+use Intranet\Modules\Ticket\Services\TicketAdminService;
+use Tests\Support\DatabaseTestCase;
+
+final class TicketAdminServiceTest extends DatabaseTestCase
+{
+    public function testConfigurationManagerCanCreateAndEditQueueAndCategory(): void
+    {
+        $suffix=bin2hex(random_bytes(5));$user=$this->user('config-'.$suffix);$this->assign($user,'ticket_configuration_manager');$service=$this->service($user);$pdo=self::$connection->pdo();$pdo->prepare('INSERT INTO organizational_units(code,name,type,ticket_prefix) VALUES (?,?,\'department\',?)')->execute(['admin_org_'.$suffix,'Admin Org '.$suffix,'A'.strtoupper(substr($suffix,0,5))]);$org=(int)$pdo->lastInsertId();$pdo->prepare('INSERT INTO organizational_unit_closure(ancestor_id,descendant_id,depth) VALUES (?,?,0)')->execute([$org,$org]);
+        $queue=$service->save('queue',['organizational_unit_id'=>$org,'code'=>'queue_'.$suffix,'name_hu'=>'Teszt queue','name_en'=>'Test queue','is_active'=>'1'],$user);self::assertGreaterThan(0,$queue);
+        $category=$service->save('category',['owner_organizational_unit_id'=>$org,'code'=>'category_'.$suffix,'name_hu'=>'Teszt kategória','name_en'=>'Test category','sort_order'=>'10','is_active'=>'1'],$user);self::assertGreaterThan(0,$category);
+        $service->save('queue',['id'=>$queue,'organizational_unit_id'=>$org,'code'=>'queue_'.$suffix,'name_hu'=>'Módosított queue','name_en'=>'Updated queue','is_restricted_capable'=>'1','is_active'=>'1'],$user);$row=$pdo->query('SELECT name_hu,is_restricted_capable FROM ticket_queues WHERE id='.$queue)->fetch();self::assertSame('Módosított queue',$row['name_hu']);self::assertSame(1,(int)$row['is_restricted_capable']);self::assertSame(3,(int)$pdo->query("SELECT COUNT(*) FROM audit_logs WHERE actor_user_id={$user} AND event_type LIKE 'ticket.config_%_saved'")->fetchColumn());
+        $agent=$this->user('queue-agent-'.$suffix);$service->save('queue_agent',['queue_id'=>$queue,'user_id'=>$agent,'is_manager'=>'1','can_view_restricted'=>'1'],$user);$assignment=$pdo->query("SELECT ura.scope_organizational_unit_id FROM user_role_assignments ura INNER JOIN roles r ON r.id=ura.role_id WHERE ura.user_id={$agent} AND r.code='ticket_manager'")->fetchColumn();self::assertSame($org,(int)$assignment);$service->remove('queue_agent',['queue_id'=>$queue,'user_id'=>$agent],$user);self::assertSame(0,(int)$pdo->query("SELECT COUNT(*) FROM ticket_queue_agents WHERE queue_id={$queue} AND user_id={$agent}")->fetchColumn());
+    }
+
+    public function testOrganizationClosureIsMaintainedAndCyclesAreRejected(): void
+    {
+        $suffix=bin2hex(random_bytes(5));$user=$this->user('org-admin-'.$suffix);$this->ensureOrgAdmin($user);$service=$this->service($user);$root=$service->save('organization',['code'=>'root_'.$suffix,'name'=>'Root '.$suffix,'type'=>'company','ticket_prefix'=>'R'.strtoupper(substr($suffix,0,5)),'is_active'=>'1'],$user);$child=$service->save('organization',['parent_id'=>$root,'code'=>'child_'.$suffix,'name'=>'Child '.$suffix,'type'=>'department','ticket_prefix'=>'C'.strtoupper(substr($suffix,0,5)),'is_active'=>'1'],$user);$q=self::$connection->pdo()->prepare('SELECT depth FROM organizational_unit_closure WHERE ancestor_id=? AND descendant_id=?');$q->execute([$root,$child]);self::assertSame(1,(int)$q->fetchColumn());
+        $this->expectException(TicketValidationException::class);$service->save('organization',['id'=>$root,'parent_id'=>$child,'code'=>'root_'.$suffix,'name'=>'Root '.$suffix,'type'=>'company','ticket_prefix'=>'R'.strtoupper(substr($suffix,0,5)),'is_active'=>'1'],$user);
+    }
+
+    private function service(int $user): TicketAdminService { $auth=$this->auth($user);return new TicketAdminService(self::$connection,new Authorizer($auth,new PermissionGrantRepository(self::$connection)),new AuditLogger(self::$connection)); }
+    private function auth(int $id): AuthContext { $q=self::$connection->pdo()->prepare('SELECT * FROM users WHERE id=?');$q->execute([$id]);$u=$q->fetch();$a=new AuthContext();$a->setUser(new UserIdentity($id,$u['username'],$u['display_name'],$u['email'],$u['locale']));return$a; }
+    private function user(string $name): int { $q=self::$connection->pdo()->prepare("INSERT INTO users(username,email,display_name,locale,status) VALUES (?,?,?,'hu','active')");$q->execute([$name,$name.'@example.test',$name]);return(int)self::$connection->pdo()->lastInsertId(); }
+    private function assign(int $user,string $role): void { self::$connection->pdo()->prepare("INSERT INTO user_role_assignments(user_id,role_id,scope_type) SELECT ?,id,'global' FROM roles WHERE code=?")->execute([$user,$role]); }
+    private function ensureOrgAdmin(int $user): void { $p=self::$connection->pdo();$p->exec("INSERT INTO permissions(code,module,description) VALUES ('org.manage','identity','Szervezet kezelése') ON DUPLICATE KEY UPDATE description=VALUES(description)");$p->exec("INSERT INTO roles(code,name,is_system) VALUES ('test_org_admin','Test Org Admin',1) ON DUPLICATE KEY UPDATE name=VALUES(name)");$p->exec("INSERT IGNORE INTO role_permissions(role_id,permission_id) SELECT r.id,p.id FROM roles r,permissions p WHERE r.code='test_org_admin' AND p.code='org.manage'");$this->assign($user,'test_org_admin'); }
+}

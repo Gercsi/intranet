@@ -1,0 +1,17 @@
+/.env
+/.composer/
+/composer.phar
+/composer-setup.php
+/composer-installer.sig
+/vendor/
+/public/assets/vendor/
+/storage/logs/*.log
+/storage/cache/*
+/storage/tmp/*
+/storage/private/uploads/*
+/.phpunit.cache/
+/.phpunit.result.cache
+!/storage/logs/.gitkeep
+!/storage/cache/.gitkeep
+!/storage/tmp/.gitkeep
+!/storage/private/uploads/.gitkeep

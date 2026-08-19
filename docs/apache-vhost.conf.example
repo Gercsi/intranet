@@ -1,0 +1,15 @@
+<VirtualHost *:80>
+    ServerName intranet.local
+    DocumentRoot "C:/xampp/htdocs/intranet/public"
+
+    <Directory "C:/xampp/htdocs/intranet/public">
+        Options -Indexes
+        AllowOverride All
+        Require all granted
+    </Directory>
+
+    <Directory "C:/xampp/htdocs/intranet">
+        Options -Indexes
+        AllowOverride None
+    </Directory>
+</VirtualHost>
