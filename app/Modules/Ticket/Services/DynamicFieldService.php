@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Intranet\Modules\Ticket\Services;
 
-use DateTimeImmutable;
 use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Database\Connection;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Modules\Ticket\Exceptions\TicketValidationException;
 use Intranet\Modules\Ticket\Repositories\TicketConfigRepository;
 
@@ -38,7 +38,7 @@ final class DynamicFieldService
             } elseif($type==='number'){
                 if(!is_numeric($value)){$errors['fields.'.$key][]='Szám szükséges.';}else{$value=(float)$value;if(isset($rules['min'])&&$value<(float)$rules['min']){$errors['fields.'.$key][]='A szám túl kicsi.';}if(isset($rules['max'])&&$value>(float)$rules['max']){$errors['fields.'.$key][]='A szám túl nagy.';}}
             } elseif(in_array($type,['date','datetime'],true)){
-                try{$value=(new DateTimeImmutable((string)$value))->format($type==='date'?'Y-m-d':'Y-m-d H:i:s');}catch(\Throwable){$errors['fields.'.$key][]='Érvénytelen dátum.';}
+                try{$value=$type==='date'?BusinessDate::date((string)$value):BusinessDate::utcDateTime((string)$value,date_default_timezone_get());}catch(\Throwable){$errors['fields.'.$key][]='Érvénytelen dátum.';}
             } elseif($type==='checkbox'){$value=in_array($value,[1,'1',true,'on'],true);}
             elseif(in_array($type,['single_select','multi_select'],true)){
                 $selected=$type==='multi_select'?(is_array($value)?$value:[]):[$value];$allowed=array_map(static fn(array $o):string=>(string)$o['option_key'],$field['options']??[]);

@@ -28,6 +28,7 @@ final class TicketPolicy
         if($actor===$ticket->requesterUserId && $this->authorizer->can('ticket.view_own',new PermissionScope($ticket->destinationOrganizationalUnitId,$ticket->requesterUserId))){return true;}
         if($actor===$ticket->creatorUserId && $this->authorizer->can('ticket.view_created',new PermissionScope($ticket->destinationOrganizationalUnitId))){return true;}
         if($actor===$ticket->assigneeUserId && $this->authorizer->can('ticket.view_assigned',new PermissionScope($ticket->destinationOrganizationalUnitId))){return true;}
+        if($ticket->visibility==='normal'&&$this->access->isWatcher($actor,$ticket->id)&&$this->authorizer->canAny('ticket.view_own')){return true;}
         if($ticket->visibility==='restricted'){
             return $this->authorizer->can('ticket.view_restricted',new PermissionScope($ticket->destinationOrganizationalUnitId))
                 && ($this->access->hasExplicitAccess($actor,$ticket->id)||$this->access->canQueueAgentViewRestricted($actor,$ticket->queueId));
@@ -42,9 +43,10 @@ final class TicketPolicy
         return $actor===$ticket->assigneeUserId||$this->access->isQueueAgent($actor,$ticket->queueId)||$this->access->hasExplicitAccess($actor,$ticket->id);
     }
 
-    public function canComment(Ticket $ticket): bool { return $this->canView($ticket)&&$this->authorizer->can('ticket.comment',new PermissionScope($ticket->destinationOrganizationalUnitId)); }
+    public function canComment(Ticket $ticket): bool { $actor=$this->auth->id();return $actor!==null&&$this->canView($ticket)&&$this->authorizer->can('ticket.comment',new PermissionScope($ticket->destinationOrganizationalUnitId))&&($actor===$ticket->requesterUserId||$actor===$ticket->creatorUserId||$actor===$ticket->assigneeUserId||$this->access->isQueueAgent($actor,$ticket->queueId)||$this->access->hasExplicitAccess($actor,$ticket->id)); }
     public function canInternalNote(Ticket $ticket): bool { return $this->canActAsAgent($ticket,'ticket.internal_note'); }
     public function canManageWatchers(Ticket $ticket): bool { $actor=$this->auth->id(); return $this->canView($ticket)&&($actor===$ticket->requesterUserId||$actor===$ticket->creatorUserId||$this->canActAsAgent($ticket,'ticket.manage_watchers')); }
+    public function canShareWatcherOutsideScope(Ticket $ticket): bool { return $this->canActAsAgent($ticket,'ticket.manage_watchers'); }
     public function canManageRelations(Ticket $ticket): bool { return $this->canActAsAgent($ticket,'ticket.manage_relations'); }
     public function canAssign(Ticket $ticket,bool $reassign): bool { return $this->canActAsAgent($ticket,$reassign?'ticket.reassign':'ticket.assign'); }
     public function canChangePriority(Ticket $ticket): bool { return $this->canActAsAgent($ticket,'ticket.change_priority'); }

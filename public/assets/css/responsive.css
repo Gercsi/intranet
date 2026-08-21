@@ -1,5 +1,6 @@
 @media (min-width: 992px) {
-    .admin-sidebar { position: fixed; top: var(--header-height); bottom: 0; left: 0; visibility: visible !important; transform: none !important; }
+    .admin-sidebar { position: fixed; top: var(--header-height); bottom: 0; left: 0; visibility: visible !important; background: var(--color-admin-sidebar) !important; transform: none !important; }
+    .admin-sidebar .admin-sidebar-body { background: var(--color-admin-sidebar) !important; }
     .admin-content { margin-left: var(--admin-sidebar-width); }
     .ticket-detail-grid { grid-template-columns: minmax(0, 1fr) minmax(19rem, 23rem); align-items: start; }
     .ticket-meta { position: sticky; top: calc(var(--header-height) + 1rem); }
@@ -25,7 +26,8 @@
     :root { --header-height: 3.75rem; }
     .portal-container { width: min(100% - 1.25rem, var(--portal-max)); }
     .portal-main { padding-top: 1.1rem; }
-    .employee-brand-context { display: none; }
+    .brand-logo-full { display: none; }
+    .brand-logo-mark { display: block; }
     .tool-link { padding-inline: .45rem; font-size: .78rem; }
     .page-header { flex-direction: column; }
     .page-actions { width: 100%; }
@@ -48,7 +50,9 @@
     .identity-table td, .event-admin-table td { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: .5rem; overflow-wrap: anywhere; }
     .identity-table td::before, .event-admin-table td::before { color: var(--color-text-muted); font-size: .76rem; content: attr(data-label); }
     .ticket-meta-list, .event-meta { grid-template-columns: 6.5rem minmax(0, 1fr); }
-    .organization-node { padding-left: min(calc(var(--org-depth) * .7rem), 3.5rem); }
+    .organization-depth-1 { padding-left: 1.35rem; }
+    .organization-depth-2 { padding-left: 2rem; }
+    .organization-depth-3, .organization-depth-4, .organization-depth-5, .organization-depth-6 { padding-left: 2.65rem; }
     .calendar-grid { grid-template-columns: 1fr; overflow: visible; }
     .calendar-heading, .calendar-empty { display: none; }
     .calendar-day { min-width: 0; min-height: auto; border-right: 0; }
@@ -61,7 +65,7 @@
     .sticky-action-bar { bottom: .35rem; }
 }
 @media (max-width: 389.98px) {
-    .employee-brand-name { max-width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .brand-logo-mark { width: 2.5rem; height: 2rem; }
     .tool-link { font-size: 0; }
     .tool-link::before { font-size: .75rem; content: "Ért."; }
     .news-list-item { grid-template-columns: 1fr; }

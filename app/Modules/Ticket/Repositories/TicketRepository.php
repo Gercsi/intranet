@@ -112,10 +112,31 @@ final class TicketRepository
         $q=$this->connection->pdo()->prepare('INSERT INTO ticket_comments (ticket_id,author_user_id,visibility,body,created_at) VALUES (:ticket,:actor,:visibility,:body,UTC_TIMESTAMP(6))');$q->execute(['ticket'=>$ticketId,'actor'=>$actor,'visibility'=>$visibility,'body'=>$body]);return(int)$this->connection->pdo()->lastInsertId();
     }
 
-    public function addWatcher(int $ticketId,int $userId): void { $q=$this->connection->pdo()->prepare('INSERT IGNORE INTO ticket_watchers(ticket_id,user_id,created_at) VALUES (:ticket,:user,UTC_TIMESTAMP(6))');$q->execute(['ticket'=>$ticketId,'user'=>$userId]); }
+    public function addWatcher(int $ticketId,int $userId): bool { $q=$this->connection->pdo()->prepare('INSERT IGNORE INTO ticket_watchers(ticket_id,user_id,created_at) VALUES (:ticket,:user,UTC_TIMESTAMP(6))');$q->execute(['ticket'=>$ticketId,'user'=>$userId]);return$q->rowCount()===1; }
     public function removeWatcher(int $ticketId,int $userId): void { $q=$this->connection->pdo()->prepare('DELETE FROM ticket_watchers WHERE ticket_id=:ticket AND user_id=:user');$q->execute(['ticket'=>$ticketId,'user'=>$userId]); }
     /** @return list<array<string,mixed>> */
     public function watchers(int $ticketId): array { $q=$this->connection->pdo()->prepare('SELECT u.id,u.display_name,u.email FROM ticket_watchers w INNER JOIN users u ON u.id=w.user_id WHERE w.ticket_id=:ticket ORDER BY u.display_name');$q->execute(['ticket'=>$ticketId]);return$q->fetchAll(); }
+
+    /** @return list<array<string,mixed>> */
+    public function watcherCandidates(int $ticketId): array
+    {
+        $sql="SELECT u.id,u.display_name,u.email,EXISTS(SELECT 1 FROM user_organizational_units m INNER JOIN organizational_unit_closure c ON c.descendant_id=m.organizational_unit_id INNER JOIN tickets wt ON wt.id=:ticket_scope WHERE m.user_id=u.id AND c.ancestor_id IN (wt.requester_organizational_unit_id,wt.destination_organizational_unit_id) AND (m.valid_from IS NULL OR m.valid_from<=UTC_TIMESTAMP(6)) AND (m.valid_until IS NULL OR m.valid_until>UTC_TIMESTAMP(6))) inside_scope,EXISTS(SELECT 1 FROM ticket_watchers w WHERE w.ticket_id=:ticket_watch AND w.user_id=u.id) already_watching FROM users u WHERE u.status='active' ORDER BY u.display_name";
+        $q=$this->connection->pdo()->prepare($sql);$q->execute(['ticket_scope'=>$ticketId,'ticket_watch'=>$ticketId]);return$q->fetchAll();
+    }
+
+    /** @return array<string,mixed> */
+    public function watcherScope(int $ticketId,int $userId): array
+    {
+        $sql="SELECT u.status,EXISTS(SELECT 1 FROM user_organizational_units m INNER JOIN organizational_unit_closure c ON c.descendant_id=m.organizational_unit_id INNER JOIN tickets wt ON wt.id=:ticket_scope WHERE m.user_id=u.id AND c.ancestor_id IN (wt.requester_organizational_unit_id,wt.destination_organizational_unit_id) AND (m.valid_from IS NULL OR m.valid_from<=UTC_TIMESTAMP(6)) AND (m.valid_until IS NULL OR m.valid_until>UTC_TIMESTAMP(6))) inside_scope FROM users u WHERE u.id=:user";
+        $q=$this->connection->pdo()->prepare($sql);$q->execute(['ticket_scope'=>$ticketId,'user'=>$userId]);$row=$q->fetch();return is_array($row)?$row:[];
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function assignmentHistory(int $ticketId): array
+    {
+        $sql="SELECT h.occurred_at,actor.display_name actor_name,old_user.display_name old_assignee_name,new_user.display_name new_assignee_name FROM ticket_history h LEFT JOIN users actor ON actor.id=h.actor_user_id LEFT JOIN users old_user ON old_user.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.old_value,'$.id')) AS UNSIGNED) LEFT JOIN users new_user ON new_user.id=CAST(JSON_UNQUOTE(JSON_EXTRACT(h.new_value,'$.id')) AS UNSIGNED) WHERE h.ticket_id=:ticket AND h.event_type IN ('ticket_assigned','ticket_reassigned') ORDER BY h.occurred_at,h.id";
+        $q=$this->connection->pdo()->prepare($sql);$q->execute(['ticket'=>$ticketId]);return$q->fetchAll();
+    }
 
     public function addRelation(int $source,int $target,string $type,int $actor): int { $q=$this->connection->pdo()->prepare('INSERT INTO ticket_relations(source_ticket_id,target_ticket_id,relation_type,created_by,created_at) VALUES (:source,:target,:type,:actor,UTC_TIMESTAMP(6))');$q->execute(compact('source','target','type','actor'));return(int)$this->connection->pdo()->lastInsertId(); }
     public function removeRelation(int $id): void { $q=$this->connection->pdo()->prepare('DELETE FROM ticket_relations WHERE id=:id');$q->execute(['id'=>$id]); }
@@ -148,7 +169,7 @@ final class TicketRepository
     {
         $u=(int)$userId;
         $perm=fn(string $code):string=>"EXISTS (SELECT 1 FROM user_role_assignments va INNER JOIN role_permissions vrp ON vrp.role_id=va.role_id INNER JOIN permissions vp ON vp.id=vrp.permission_id WHERE va.user_id={$u} AND vp.code='{$code}' AND (va.valid_from IS NULL OR va.valid_from<=UTC_TIMESTAMP(6)) AND (va.valid_until IS NULL OR va.valid_until>UTC_TIMESTAMP(6)) AND (va.scope_type='global' OR (va.scope_type='organizational_unit' AND EXISTS (SELECT 1 FROM organizational_unit_closure voc WHERE voc.ancestor_id=va.scope_organizational_unit_id AND voc.descendant_id=t.destination_organizational_unit_id))))";
-        return '((t.requester_user_id='.$u.' AND '.$perm('ticket.view_own').') OR (t.creator_user_id='.$u.' AND '.$perm('ticket.view_created').') OR (t.assignee_user_id='.$u.' AND '.$perm('ticket.view_assigned').') OR (EXISTS (SELECT 1 FROM ticket_explicit_access vea WHERE vea.ticket_id=t.id AND vea.user_id='.$u.') AND '.$perm('ticket.view_restricted').') OR (EXISTS (SELECT 1 FROM ticket_queue_agents vqa WHERE vqa.queue_id=t.queue_id AND vqa.user_id='.$u.') AND '.$perm('ticket.view_department').' AND (t.visibility=\'normal\' OR ('.$perm('ticket.view_restricted').' AND EXISTS (SELECT 1 FROM ticket_queue_agents vqr WHERE vqr.queue_id=t.queue_id AND vqr.user_id='.$u.' AND (vqr.can_view_restricted=1 OR vqr.is_manager=1))))))';
+        return '((t.requester_user_id='.$u.' AND '.$perm('ticket.view_own').') OR (t.creator_user_id='.$u.' AND '.$perm('ticket.view_created').') OR (t.assignee_user_id='.$u.' AND '.$perm('ticket.view_assigned').') OR (t.visibility=\'normal\' AND EXISTS (SELECT 1 FROM ticket_watchers vww WHERE vww.ticket_id=t.id AND vww.user_id='.$u.') AND '.$perm('ticket.view_own').') OR (EXISTS (SELECT 1 FROM ticket_explicit_access vea WHERE vea.ticket_id=t.id AND vea.user_id='.$u.') AND '.$perm('ticket.view_restricted').') OR (EXISTS (SELECT 1 FROM ticket_queue_agents vqa WHERE vqa.queue_id=t.queue_id AND vqa.user_id='.$u.') AND '.$perm('ticket.view_department').' AND (t.visibility=\'normal\' OR ('.$perm('ticket.view_restricted').' AND EXISTS (SELECT 1 FROM ticket_queue_agents vqr WHERE vqr.queue_id=t.queue_id AND vqr.user_id='.$u.' AND (vqr.can_view_restricted=1 OR vqr.is_manager=1))))))';
     }
 
     private function reportVisibilitySql(int $userId): string

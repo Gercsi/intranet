@@ -18,6 +18,7 @@ use Intranet\Core\Database\Connection;
 use Intranet\Core\Error\ErrorHandler;
 use Intranet\Core\Http\Application;
 use Intranet\Core\Http\Middleware\AuthenticationMiddleware;
+use Intranet\Core\Http\Middleware\PasswordChangeRequiredMiddleware;
 use Intranet\Core\Http\Middleware\CsrfMiddleware;
 use Intranet\Core\Http\Middleware\SecurityHeadersMiddleware;
 use Intranet\Core\Http\Router;
@@ -68,12 +69,14 @@ use Intranet\Modules\News\Services\NewsReadService;
 use Intranet\Modules\News\Services\NewsService;
 use Intranet\Modules\News\Services\NewsSlugger;
 use Intranet\Modules\Ticket\Controllers\TicketAdminController;
+use Intranet\Modules\Ticket\Controllers\TicketAnalyticsController;
 use Intranet\Modules\Ticket\Controllers\TicketController;
 use Intranet\Modules\Ticket\Controllers\TicketFileController;
 use Intranet\Modules\Ticket\Controllers\TicketReportController;
 use Intranet\Modules\Ticket\Controllers\NotificationController;
 use Intranet\Modules\Ticket\Policies\TicketPolicy;
 use Intranet\Modules\Ticket\Repositories\TicketAccessRepository;
+use Intranet\Modules\Ticket\Repositories\TicketAnalyticsRepository;
 use Intranet\Modules\Ticket\Repositories\TicketConfigRepository;
 use Intranet\Modules\Ticket\Repositories\TicketEventRepository;
 use Intranet\Modules\Ticket\Repositories\TicketFileRepository;
@@ -124,7 +127,7 @@ final class AppFactory
         $authentication = new AuthenticationManager([new LocalAuthenticationProvider($users, $rateLimiter)]);
         $audit = new AuditLogger($connection);
 
-        $authController = new AuthController($authentication, $sessionAuth, $auth, new Validator(), $views, $urls, $audit);
+        $authController = new AuthController($authentication, $sessionAuth, $auth, new Validator(), $views, $urls, $audit, $users);
         $localeController = new LocaleController($translator, $urls);
         $authRequired = new AuthenticationMiddleware($auth, $urls);
         $csrfMiddleware = new CsrfMiddleware($csrf);
@@ -183,6 +186,7 @@ final class AppFactory
             $ticketConfigRepository, new TicketAdminService($connection, $authorizer, $audit), $authorizer, $auth, $views, $urls,
         );
         $ticketReportController = new TicketReportController($ticketRepository, $authorizer, $auth, $views);
+        $ticketAnalyticsController = new TicketAnalyticsController(new TicketAnalyticsRepository($connection), $ticketConfigRepository, $authorizer, $auth, $views);
         $notificationController = new NotificationController(new NotificationRepository($connection), $auth, $views, $urls);
         $identityAdminRepository = new IdentityAdminRepository($connection, $config->requireString('app.key'), (int) $config->get('security.login_window', 900));
         $identityAdminController = new IdentityAdminController(
@@ -206,6 +210,8 @@ final class AppFactory
         $router->add('GET', '/login', [$authController, 'showLogin']);
         $router->add('POST', '/login', [$authController, 'login']);
         $router->add('POST', '/logout', [$authController, 'logout'], [$authRequired]);
+        $router->add('GET', '/password/change', [$authController, 'showPasswordChange'], [$authRequired]);
+        $router->add('POST', '/password/change', [$authController, 'changePassword'], [$authRequired]);
         $router->add('POST', '/locale', [$localeController, 'update']);
         $router->add('GET', '/', [$newsFeedController, 'index'], [$authRequired]);
         $router->add('GET', '/news/{id:\\d+}', [$newsFeedController, 'show'], [$authRequired]);
@@ -243,6 +249,7 @@ final class AppFactory
         $router->add('GET', '/ticket-files/{id:\\d+}', [$ticketFileController, 'download'], [$authRequired]);
         $router->add('GET', '/admin/tickets', [$ticketAdminController, 'index'], [$authRequired]);
         $router->add('GET', '/admin/tickets/report', [$ticketReportController, 'index'], [$authRequired]);
+        $router->add('GET', '/admin/tickets/analytics', [$ticketAnalyticsController, 'index'], [$authRequired]);
         $router->add('POST', '/admin/tickets/{kind:[a-z_]+}/remove', [$ticketAdminController, 'remove'], [$authRequired]);
         $router->add('POST', '/admin/tickets/{kind:[a-z_]+}', [$ticketAdminController, 'save'], [$authRequired]);
         $router->add('GET', '/notifications', [$notificationController, 'index'], [$authRequired]);
@@ -283,7 +290,7 @@ final class AppFactory
 
         return new Application(
             $router,
-            [new SecurityHeadersMiddleware(), $csrfMiddleware],
+            [new SecurityHeadersMiddleware(), $csrfMiddleware, new PasswordChangeRequiredMiddleware($auth, $urls)],
             $sessionManager,
             $sessionAuth,
             $errorHandler,

@@ -11,6 +11,7 @@ use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Http\Request;
 use Intranet\Core\Http\Response;
 use Intranet\Core\Http\UrlGenerator;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Core\View\ViewRenderer;
 use Intranet\Modules\Event\Exceptions\EventAccessDenied;
 use Intranet\Modules\Event\Exceptions\EventValidationException;
@@ -43,7 +44,7 @@ final class EventAdminController
 
     public function index(Request $request):Response
     {
-        if(!$this->mayAdmin())return$this->forbidden();$filters=array_intersect_key($request->all(),array_flip(['query','status','category_id','owner_organizational_unit_id','organizer_user_id','manager_user_id','from','to','language','registration_enabled','full']));
+        if(!$this->mayAdmin())return$this->forbidden();$filters=array_intersect_key($request->all(),array_flip(['query','status','category_id','owner_organizational_unit_id','organizer_user_id','manager_user_id','from','to','language','registration_enabled','full']));try{foreach(['from','to']as$key)if(($filters[$key]??'')!=='')$filters[$key]=BusinessDate::date((string)$filters[$key]);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['details'=>'Érvénytelen dátum.','backUrl'=>$this->urls->to('/admin/events')]),422);}
         $items=array_values(array_filter($this->events->adminList($filters),fn(array $event):bool=>$this->policy->canEdit($event)||$this->policy->canApprove($event)||$this->policy->canPublish($event)||$this->policy->canReport($event)));
         return Response::html($this->views->render('admin/events/index',['items'=>$items,'filters'=>$filters,'lookups'=>$this->events->lookups(),'saved'=>(bool)$request->input('saved')]));
     }

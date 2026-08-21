@@ -9,6 +9,8 @@ use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Auth\AuthenticationManager;
 use Intranet\Core\Auth\LocalCredentials;
 use Intranet\Core\Auth\SessionAuthenticator;
+use Intranet\Core\Auth\UserIdentity;
+use Intranet\Core\Auth\UserRepository;
 use Intranet\Core\Http\Request;
 use Intranet\Core\Http\Response;
 use Intranet\Core\Http\UrlGenerator;
@@ -25,13 +27,14 @@ final class AuthController
         private readonly ViewRenderer $views,
         private readonly UrlGenerator $urls,
         private readonly AuditLogger $audit,
+        private readonly UserRepository $users,
     ) {
     }
 
     public function showLogin(Request $request): Response
     {
         if ($this->auth->check()) {
-            return Response::redirect($this->urls->to('/'));
+            return Response::redirect($this->urls->to($this->auth->user()?->mustChangePassword ? '/password/change' : '/'));
         }
         return Response::html($this->views->render('auth/login', [], 'layouts/minimal'));
     }
@@ -73,6 +76,51 @@ final class AuthController
             ], 'layouts/minimal'), $status);
         }
         $this->sessionAuth->login($result->identity);
+        return Response::redirect($this->urls->to($result->identity->mustChangePassword ? '/password/change' : '/'));
+    }
+
+    public function showPasswordChange(Request $request): Response
+    {
+        if (!$this->auth->check()) {
+            return Response::redirect($this->urls->to('/login'));
+        }
+        if (!$this->auth->user()?->mustChangePassword) {
+            return Response::redirect($this->urls->to('/'));
+        }
+        return Response::html($this->views->render('auth/change-password', [], 'layouts/minimal'));
+    }
+
+    public function changePassword(Request $request): Response
+    {
+        $user = $this->auth->user();
+        if ($user === null) {
+            return Response::redirect($this->urls->to('/login'));
+        }
+        if (!$user->mustChangePassword) {
+            return Response::redirect($this->urls->to('/'));
+        }
+
+        $password = (string) $request->input('password', '');
+        $confirmation = (string) $request->input('password_confirmation', '');
+        $errors = [];
+        if (mb_strlen($password) < 14 || preg_match('/[a-z]/', $password) !== 1 || preg_match('/[A-Z]/', $password) !== 1 || preg_match('/\d/', $password) !== 1 || preg_match('/[^A-Za-z0-9]/', $password) !== 1) {
+            $errors['password'][] = 'Legalább 14 karakteres, kis- és nagybetűt, számot és speciális karaktert tartalmazó jelszó szükséges.';
+        }
+        if (!hash_equals($password, $confirmation)) {
+            $errors['password_confirmation'][] = 'A két jelszó nem egyezik.';
+        }
+        if ($errors !== []) {
+            return Response::html($this->views->render('auth/change-password', ['errors' => $errors], 'layouts/minimal'), 422);
+        }
+
+        $this->users->completeForcedPasswordChange($user->id, password_hash($password, PASSWORD_ARGON2ID));
+        $identity = new UserIdentity($user->id, $user->username, $user->displayName, $user->email, $user->locale, false);
+        $this->sessionAuth->login($identity);
+        $this->audit->record(
+            'auth.password_changed', $user->id, 'user', (string) $user->id,
+            oldValues: ['must_change_password' => true], newValues: ['must_change_password' => false],
+            requestId: (string) $request->attribute('request_id'), ipAddress: $request->ipAddress(), userAgent: $request->header('user-agent'),
+        );
         return Response::redirect($this->urls->to('/'));
     }
 

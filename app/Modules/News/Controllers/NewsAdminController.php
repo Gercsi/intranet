@@ -11,6 +11,7 @@ use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Http\Request;
 use Intranet\Core\Http\Response;
 use Intranet\Core\Http\UrlGenerator;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Core\View\ViewRenderer;
 use Intranet\Modules\News\Entities\News;
 use Intranet\Modules\News\Exceptions\NewsAccessDenied;
@@ -51,6 +52,7 @@ final class NewsAdminController
     {
         if (!$this->mayManageAny()) { return $this->forbidden(); }
         $filters = $this->filters($request);
+        try{foreach(['publish_from','publish_to']as$key)if(($filters[$key]??'')!=='')$filters[$key]=BusinessDate::date((string)$filters[$key]);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['details'=>'Érvénytelen dátum.','backUrl'=>$this->urls->to('/admin/news')]),422);}
         return Response::html($this->views->render('admin/news/index', [
             'items' => $this->news->adminList($filters, $this->requireUserId()), 'filters' => $filters,
             'categories' => $this->categories->all(), 'authors' => $this->lookups->authors(),

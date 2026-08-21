@@ -12,6 +12,7 @@ final class UserIdentity
         public readonly string $displayName,
         public readonly string $email,
         public readonly string $locale,
+        public readonly bool $mustChangePassword = false,
     ) {
     }
 }

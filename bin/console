@@ -4,6 +4,7 @@
 declare(strict_types=1);
 
 use Intranet\Core\Database\AdminSeeder;
+use Intranet\Core\Database\DemoSeeder;
 use Intranet\Core\Database\MigrationRunner;
 use Intranet\Core\Audit\AuditLogger;
 use Intranet\Core\Auth\AuthContext;
@@ -54,6 +55,14 @@ try {
             );
             echo "Development System Admin created with user id {$userId}. Remove SEED_ADMIN_* values from .env now.\n";
             break;
+        case 'seed:demo':
+            $reset = in_array('--reset', array_slice($argv, 2), true);
+            $report = (new DemoSeeder($services['connection'], (string) ($_ENV['APP_ENV'] ?? 'production')))->run($reset);
+            echo "Demo seed completed.\n\n";
+            foreach ($report as $label => $count) {
+                echo ucwords(str_replace('_', ' ', $label)) . ': ' . $count . "\n";
+            }
+            break;
         case 'rbac:assign-role':
             if (!isset($argv[2], $argv[3], $argv[4])) { throw new RuntimeException('Usage: rbac:assign-role <username> <role-code> <global|org-code>'); }
             (new RoleAssignmentService($services['connection'], new AuditLogger($services['connection'])))->assign($argv[2], $argv[3], $argv[4]);
@@ -87,7 +96,7 @@ try {
             echo "Events published: {$result['published']}; reminders: {$result['reminders']}; occurrences completed: {$result['completed']}.\n";
             break;
         default:
-            echo "Commands: migrate, migrate:status, migrate:down, seed:admin, rbac:assign-role, news:process-schedule, ticket:monitor-sla, event:process-reminders\n";
+            echo "Commands: migrate, migrate:status, migrate:down, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, ticket:monitor-sla, event:process-reminders\n";
             break;
     }
 } catch (Throwable $exception) {

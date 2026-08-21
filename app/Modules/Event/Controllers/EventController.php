@@ -9,6 +9,7 @@ use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Http\Request;
 use Intranet\Core\Http\Response;
 use Intranet\Core\Http\UrlGenerator;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Core\View\ViewRenderer;
 use Intranet\Modules\Event\Exceptions\EventAccessDenied;
 use Intranet\Modules\Event\Exceptions\EventValidationException;
@@ -37,13 +38,14 @@ final class EventController
     {
         if(!$this->authorizer->canAny('event.view'))return$this->forbidden();
         $filters=array_intersect_key($request->all(),array_flip(['view','category_id','language','organizer_user_id','from','to','registration_enabled']));
+        try{foreach(['from','to']as$key)if(($filters[$key]??'')!=='')$filters[$key]=BusinessDate::date((string)$filters[$key]);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['details'=>'Érvénytelen dátum.','backUrl'=>$this->urls->to('/events')]),422);}
         return Response::html($this->views->render('events/index',['items'=>$this->events->listVisible($this->user(),$filters),'lookups'=>$this->events->lookups(),'filters'=>$filters,'timezone'=>$this->timezone]));
     }
 
     public function calendar(Request $request):Response
     {
         if(!$this->authorizer->canAny('event.view'))return$this->forbidden();
-        $month=preg_match('/^\d{4}-\d{2}$/',(string)$request->input('month'))?(string)$request->input('month'):date('Y-m');
+        $month=preg_match('/^(19\d{2}|20\d{2}|2100)-(0[1-9]|1[0-2])$/',(string)$request->input('month'))?(string)$request->input('month'):date('Y-m');
         $first=new \DateTimeImmutable($month.'-01');$from=$first->format('Y-m-d');$to=$first->modify('last day of this month')->format('Y-m-d');
         return Response::html($this->views->render('events/calendar',['items'=>$this->events->listVisible($this->user(),['from'=>$from,'to'=>$to]),'month'=>$month,'previous'=>$first->modify('-1 month')->format('Y-m'),'next'=>$first->modify('+1 month')->format('Y-m'),'timezone'=>$this->timezone]));
     }

@@ -7,6 +7,7 @@ namespace Intranet\Modules\News\Services;
 use DateTimeImmutable;
 use DateTimeZone;
 use Intranet\Core\Http\Request;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Modules\News\DTO\NewsAudience;
 use Intranet\Modules\News\DTO\NewsInput;
 use Intranet\Modules\News\Exceptions\NewsValidationException;
@@ -66,8 +67,7 @@ final class NewsInputFactory
     {
         if (!is_string($value) || trim($value) === '') { return null; }
         try {
-            $date = new DateTimeImmutable($value, new DateTimeZone($this->applicationTimezone));
-            return $date->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+            return BusinessDate::utcDateTime($value, $this->applicationTimezone);
         } catch (\Throwable) {
             $errors[$field][] = 'news.validation.invalid_date';
             return null;

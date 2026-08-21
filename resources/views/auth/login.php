@@ -1,5 +1,8 @@
 <div class="auth-panel">
-    <div class="auth-brand"><span class="auth-brand-name"><?= $e($t('app.name')) ?></span><span><?= $e($locale === 'en' ? 'Employee portal' : 'Munkatársi portál') ?></span></div>
+    <div class="auth-brand">
+        <img class="auth-brand-logo" src="<?= $e($url('/assets/brand/ace-logo-negative.jpg')) ?>" alt="Aeroplex of Central Europe Ltd.">
+        <div class="auth-brand-copy"><span class="auth-brand-name"><?= $e($t('app.name')) ?></span><span><?= $e($locale === 'en' ? 'Employee portal' : 'Munkatársi portál') ?></span></div>
+    </div>
     <div class="auth-form-panel">
             <div class="mb-4"><h1 class="h3 mb-2"><?= $e($t('auth.sign_in')) ?></h1><p class="text-secondary mb-0"><?= $e($locale === 'en' ? 'Use your corporate account.' : 'Használd a vállalati fiókodat.') ?></p></div>
                 <?php if (isset($loginError)): ?>

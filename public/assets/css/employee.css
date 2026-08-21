@@ -1,5 +1,5 @@
 .portal-search { display: flex; margin-bottom: 1.75rem; padding: .6rem; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); }
-.portal-search:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 .2rem rgb(18 61 100 / 10%); }
+.portal-search:focus-within { border-color: var(--color-primary); box-shadow: 0 0 0 .2rem rgb(0 86 124 / 12%); }
 .portal-search .form-control { min-height: 2.8rem; padding-inline: .65rem; border: 0; box-shadow: none; }
 .portal-search .btn { flex: 0 0 auto; }
 .portal-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(18rem, .9fr); gap: 2rem; align-items: start; }
@@ -48,7 +48,7 @@
 .news-rich-content table { display: block; overflow-x: auto; border-collapse: collapse; }
 .news-rich-content th, .news-rich-content td { padding: .5rem; border: 1px solid var(--color-border); }
 .news-rich-content pre { max-width: 100%; padding: 1rem; overflow-x: auto; background: var(--color-surface-muted); border-radius: var(--radius-sm); }
-.acknowledgement-panel { padding: 1.25rem; background: var(--color-warning-soft); border: 1px solid #e6ce9c; border-radius: var(--radius-md); }
+.acknowledgement-panel { padding: 1.25rem; background: var(--color-warning-soft); border: 1px solid var(--ace-yellow); border-radius: var(--radius-md); }
 .ticket-view-tabs { padding-bottom: .25rem; scrollbar-width: thin; }
 .ticket-table .ticket-title { max-width: 34rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ticket-detail-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
@@ -61,7 +61,7 @@
 .ticket-timeline::before { position: absolute; inset: .25rem auto .25rem .3rem; width: 1px; content: ""; background: var(--color-border-strong); }
 .timeline-item { position: relative; padding: 0 0 1.35rem .45rem; overflow-wrap: anywhere; }
 .timeline-item::before { position: absolute; top: .28rem; left: -1.28rem; width: .58rem; height: .58rem; border: 2px solid var(--color-surface); border-radius: 50%; content: ""; background: var(--color-primary); box-shadow: 0 0 0 1px var(--color-border-strong); }
-.internal-note { padding: .7rem; background: var(--color-warning-soft); border-left: 3px solid #b9832f; border-radius: var(--radius-sm); }
+.internal-note { padding: .7rem; background: var(--color-warning-soft); border-left: 3px solid var(--ace-yellow); border-radius: var(--radius-sm); }
 .event-meta { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .5rem 1rem; }
 .event-meta dt { color: var(--color-text-muted); font-weight: 600; }
 .event-meta dd { margin: 0; }

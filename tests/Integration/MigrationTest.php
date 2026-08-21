@@ -12,7 +12,7 @@ final class MigrationTest extends DatabaseTestCase
     public function testAllMigrationsAreAppliedWithValidChecksums(): void
     {
         $status = (new MigrationRunner(self::$connection, dirname(__DIR__, 2) . '/database/migrations'))->status();
-        self::assertCount(10, $status);
+        self::assertCount(13, $status);
         foreach ($status as $migration) {
             self::assertTrue($migration['applied']);
             self::assertTrue($migration['checksum_valid']);
@@ -37,9 +37,9 @@ final class MigrationTest extends DatabaseTestCase
         self::$connection->pdo()->exec('DELETE FROM ticket_sla_policies');
         self::$connection->pdo()->exec('DELETE FROM business_calendar_holidays');
         $runner = new MigrationRunner(self::$connection, dirname(__DIR__, 2) . '/database/migrations');
-        self::assertSame('010_events_module', $runner->down());
-        self::assertFalse($runner->status()['010_events_module']['applied']);
-        self::assertSame(['010_events_module'], $runner->migrate());
-        self::assertTrue($runner->status()['010_events_module']['applied']);
+        self::assertSame('013_admin_ux_demo_support', $runner->down());
+        self::assertFalse($runner->status()['013_admin_ux_demo_support']['applied']);
+        self::assertSame(['013_admin_ux_demo_support'], $runner->migrate());
+        self::assertTrue($runner->status()['013_admin_ux_demo_support']['applied']);
     }
 }

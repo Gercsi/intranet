@@ -78,6 +78,16 @@ final class TicketWorkflowFeatureTest extends DatabaseTestCase
         $this->expectException(TicketAccessDenied::class);$this->service($this->agent)->create($this->input());
     }
 
+    public function testManipulatedCategorySubcategoryPairIsRejectedServerSide(): void
+    {
+        $pdo=self::$connection->pdo();$workflow=(int)$pdo->query("SELECT id FROM ticket_workflows WHERE code='default'")->fetchColumn();
+        $pdo->prepare('INSERT INTO ticket_categories(owner_organizational_unit_id,code,name_hu,name_en,default_workflow_id,is_active) VALUES (?,?,?,?,?,1)')->execute([$this->itOrg,'foreign_'.$this->suffix,'Másik kategória','Other category',$workflow]);$foreignCategory=(int)$pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO ticket_subcategories(category_id,code,name_hu,name_en,is_active) VALUES (?,?,?,?,1)')->execute([$foreignCategory,'foreign_sub_'.$this->suffix,'Idegen alkategória','Foreign subcategory']);$foreignSubcategory=(int)$pdo->lastInsertId();
+        $input=new TicketInput('Manipulált kérés','A kategória és alkategória párosítása szándékosan hibás.',$this->requester,$this->company,$this->itOrg,$this->category,$foreignSubcategory,null,'normal',[]);
+
+        try{$this->service($this->requester)->create($input);self::fail('Manipulated category/subcategory pair was accepted.');}catch(TicketValidationException $e){self::assertSame('A kiválasztott alkategória nem tartozik a megadott kategóriához.',$e->errors['subcategory_id'][0]??null);}
+    }
+
     public function testNormalRestrictedAndSystemAdminVisibilityBoundaries(): void
     {
         $normal=$this->service($this->requester)->create($this->input());$restricted=$this->service($this->requester)->create($this->input(visibility:'restricted'));
@@ -106,7 +116,9 @@ final class TicketWorkflowFeatureTest extends DatabaseTestCase
         $this->service($this->agent)->transition($id,$inProgress,null,null);$this->service($this->agent)->transition($id,$waiting,$reason,'Válaszra várunk.');$sla=$repo->sla($id);self::assertNotNull($sla['response_paused_at']);self::assertNotNull($sla['resolution_paused_at']);
         $this->service($this->agent)->transition($id,$inProgress,null,null);$sla=$repo->sla($id);self::assertNull($sla['response_paused_at']);self::assertNull($sla['resolution_paused_at']);
         $this->service($this->agent)->transition($id,$resolved,null,'Megoldva.');self::assertSame('resolved',$repo->find($id)->statusCode);$this->service($this->requester)->transition($id,$inProgress,null,'Még nem jó.');self::assertSame('in_progress',$repo->find($id)->statusCode);
-        $target=$this->service($this->requester)->create($this->input(title:'Második teszt ticket'));$this->service($this->agent)->addRelation($id,$target,'blocks');$this->service($this->agent)->addWatcher($id,$this->manager);self::assertCount(1,$repo->relations($id));self::assertCount(1,$repo->watchers($id));
+        $target=$this->service($this->requester)->create($this->input(title:'Második teszt ticket'));$this->service($this->agent)->addRelation($id,$target,'blocks');$this->service($this->agent)->addWatcher($id,$this->manager,true);$this->service($this->requester)->addWatcher($id,$this->outsider);self::assertCount(1,$repo->relations($id));self::assertCount(2,$repo->watchers($id));
+        self::assertTrue($this->policy($this->outsider)->canView($repo->find($id)));try{$this->service($this->outsider)->comment($id,'Watcher nem szerkeszthet.',false);self::fail('Watcher received comment permission.');}catch(TicketAccessDenied){self::assertTrue(true);}try{$this->service($this->agent)->addWatcher($id,$this->manager,true);self::fail('Duplicate watcher accepted.');}catch(TicketValidationException){self::assertTrue(true);}self::assertNotEmpty($repo->assignmentHistory($id));self::assertSame(1,$this->countRows('audit_logs',"event_type='ticket.watcher_added_outside_scope' AND entity_id='{$id}'"));
+        $restricted=$this->service($this->requester)->create($this->input(title:'Érzékeny watcher ticket',visibility:'restricted'));try{$this->service($this->manager)->addWatcher($restricted,$this->systemAdmin,true);self::fail('Restricted ticket was shared outside scope.');}catch(TicketAccessDenied){self::assertTrue(true);}
         $cancel=$this->service($this->requester)->create($this->input(title:'Visszavonható ticket'));$this->service($this->requester)->cancel($cancel,'Már nincs rá szükség.');self::assertSame('cancelled',$repo->find($cancel)->statusCode);self::assertSame(1,$this->countRows('outbox_events',"event_type='ticket.cancelled' AND aggregate_id='{$cancel}'"));
     }
 

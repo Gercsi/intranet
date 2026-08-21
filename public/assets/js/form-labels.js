@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
         default_workflow_id: 'Alapértelmezett workflow', workflow_id: 'Workflow', from_status_id: 'Kiinduló státusz', to_status_id: 'Célstátusz',
         priority_id: 'Prioritás', default_priority_id: 'Alapértelmezett prioritás', color: 'Badge színe', sort_order: 'Megjelenési sorrend', priority_order: 'Kiértékelési sorrend',
         type: 'Típus', ticket_prefix: 'Ticket azonosító prefix', field_key: 'Mező technikai kulcsa', field_type: 'Mező típusa', label_hu: 'Magyar címke', label_en: 'Angol címke',
-        default_value: 'Alapértelmezett érték', validation_rules: 'Validációs szabályok', template_id: 'Űrlapsablon', field_id: 'Dinamikus mező', option_key: 'Opció technikai kulcsa',
+        default_value: 'Alapértelmezett érték', validation_rules: 'Validációs szabályok', options_json: 'Választható opciók', template_id: 'Űrlapsablon', field_id: 'Dinamikus mező', option_key: 'Opció technikai kulcsa',
         version: 'Verzió', sla_behavior: 'SLA-viselkedés', sla_policy_id: 'SLA-szabályzat', policy_id: 'SLA-szabályzat', business_calendar_id: 'Üzleti naptár', calendar_id: 'Üzleti naptár',
         response_minutes: 'Válaszadási cél (perc)', resolution_minutes: 'Megoldási cél (perc)', warning_percent: 'Figyelmeztetési küszöb (%)', timezone: 'Időzóna',
         weekly_schedule: 'Heti munkarend', holiday_date: 'Dátum', working_hours: 'Munkaidő', default_assignee_user_id: 'Alapértelmezett ügyintéző',
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
         sort_order: 'A kisebb szám előrébb jelenik meg.', priority_order: 'A kisebb számú szabály kerül előbb kiértékelésre.',
         field_key: 'A mező adatbázisban használt stabil kulcsa; később lehetőleg ne nevezze át.', option_key: 'Az opció stabil technikai azonosítója.',
         permission_code: 'Csak az ezzel a permissionnel rendelkező felhasználó hajthatja végre az átmenetet.', view_permission_code: 'Üresen hagyva nincs külön mezőszintű permission-korlátozás.',
-        validation_rules: 'JSON formátum, például: {"min":1,"max":100}.', weekly_schedule: 'JSON formátumú heti munkarend.', working_hours: 'Opcionális JSON munkaidő-felülírás.',
+        validation_rules: 'JSON formátum, például: {"min":1,"max":100}.', options_json: 'Select mező választható értékei JSON objektumként.', weekly_schedule: 'JSON formátumú heti munkarend.', working_hours: 'Opcionális JSON munkaidő-felülírás.',
         sla_behavior: 'Meghatározza, hogy a státuszváltás folytatja, szünetelteti vagy lezárja az SLA mérését.', ticket_prefix: 'A generált ticketazonosítók eleje, például IT vagy HR.',
         scope_type: 'GLOBAL esetén minden szervezeti egységre, ORGANIZATION esetén csak a kijelölt szervezeti fára érvényes.'
     };
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     const fallback = (name) => name.replace(/_id$/, '').replaceAll('_', ' ').replace(/^./, (letter) => letter.toUpperCase());
 
-    document.querySelectorAll('.app-content input, .app-content select, .app-content textarea').forEach((control, index) => {
+    document.querySelectorAll('.employee-content input, .employee-content select, .employee-content textarea, .admin-content input, .admin-content select, .admin-content textarea').forEach((control, index) => {
         const type = (control.getAttribute('type') || '').toLowerCase();
         if (!control.name || ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset'].includes(type) || hasVisibleLabel(control)) return;
         const name = normalizedName(control);

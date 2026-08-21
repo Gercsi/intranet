@@ -196,6 +196,13 @@ final class NewsWorkflowFeatureTest extends DatabaseTestCase
         self::assertGreaterThanOrEqual(5, $this->countRows('news_recipients', 'news_id = ' . $id));
     }
 
+    public function testCompanyWideNewsIsUniversalIncludingUsersCreatedAfterPublication(): void
+    {
+        $service=$this->serviceFor($this->publisherId);$id=$service->create($this->input(new NewsAudience(true),title:'Company wide'));$service->publish($id);$repository=new NewsRepository(self::$connection);
+        foreach([$this->orgMemberId,$this->childMemberId,$this->groupMemberId,$this->unauthorizedId]as$user){self::assertNotNull($repository->findVisible($id,$user));}
+        $late=$this->createUser('late-company-user');$this->assignRole($late,'intranet_user');self::assertSame(0,$this->countRows('news_recipients','news_id='.$id.' AND user_id='.$late));self::assertNotNull($repository->findVisible($id,$late));self::assertCount(1,$repository->feedForUser($late));
+    }
+
     public function testOpeningAndExplicitAcknowledgementRemainSeparateAndReportsAreCorrect(): void
     {
         $publisher = $this->serviceFor($this->publisherId);

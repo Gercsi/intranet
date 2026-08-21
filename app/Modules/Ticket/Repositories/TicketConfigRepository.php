@@ -32,6 +32,15 @@ final class TicketConfigRepository
         return $query->fetchAll();
     }
 
+    public function subcategoryBelongsTo(int $subcategoryId, int $categoryId, bool $activeOnly = true): bool
+    {
+        $sql = 'SELECT 1 FROM ticket_subcategories s INNER JOIN ticket_categories c ON c.id=s.category_id WHERE s.id=:subcategory AND s.category_id=:category';
+        if ($activeOnly) { $sql .= ' AND s.is_active=1 AND c.is_active=1'; }
+        $query = $this->connection->pdo()->prepare($sql . ' LIMIT 1');
+        $query->execute(['subcategory' => $subcategoryId, 'category' => $categoryId]);
+        return $query->fetchColumn() !== false;
+    }
+
     /** @return list<array<string, mixed>> */
     public function priorities(bool $activeOnly = false): array
     {
@@ -125,7 +134,12 @@ final class TicketConfigRepository
     }
 
     /** @return list<array<string,mixed>> */
-    public function allFields(): array { return $this->connection->pdo()->query('SELECT f.*,t.name template_name FROM ticket_form_fields f INNER JOIN ticket_form_templates t ON t.id=f.template_id ORDER BY t.name,f.sort_order')->fetchAll(); }
+    public function allFields(): array
+    {
+        $fields=$this->connection->pdo()->query('SELECT f.*,t.name template_name FROM ticket_form_fields f INNER JOIN ticket_form_templates t ON t.id=f.template_id ORDER BY t.name,f.sort_order')->fetchAll();
+        $query=$this->connection->pdo()->prepare('SELECT * FROM ticket_field_options WHERE field_id=:field ORDER BY sort_order,id');
+        foreach($fields as&$field){$query->execute(['field'=>$field['id']]);$options=$query->fetchAll();if($options===[]){$options=$this->legacyOptionRows($field);if($options!==[]){$field['validation_rules']='{}';}}$field['options_json']=$this->optionsJson($options);}unset($field);return$fields;
+    }
     /** @return list<array<string,mixed>> */
     public function allOptions(): array { return $this->connection->pdo()->query('SELECT o.*,f.label_hu field_name FROM ticket_field_options o INNER JOIN ticket_form_fields f ON f.id=o.field_id ORDER BY f.label_hu,o.sort_order')->fetchAll(); }
 
@@ -148,9 +162,23 @@ final class TicketConfigRepository
         $query->execute(['template' => $templateId]);
         $fields = $query->fetchAll();
         $optionQuery = $this->connection->pdo()->prepare('SELECT * FROM ticket_field_options WHERE field_id=:field AND is_active=1 ORDER BY sort_order,id');
-        foreach ($fields as &$field) { $optionQuery->execute(['field' => $field['id']]); $field['options'] = $optionQuery->fetchAll(); }
+        foreach ($fields as &$field) { $optionQuery->execute(['field' => $field['id']]); $field['options'] = $optionQuery->fetchAll();if($field['options']===[]){$field['options']=$this->legacyOptionRows($field);} }
         unset($field);
         return $fields;
+    }
+
+    /** @param list<array<string,mixed>> $options */
+    private function optionsJson(array $options): string
+    {
+        $map=[];foreach($options as$option){if(!(bool)($option['is_active']??true)){continue;}$hu=(string)($option['label_hu']??'');$en=(string)($option['label_en']??$hu);$map[(string)$option['option_key']]=$hu===$en?$hu:['hu'=>$hu,'en'=>$en];}return json_encode($map,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+    }
+
+    /** @param array<string,mixed> $field @return list<array<string,mixed>> */
+    private function legacyOptionRows(array $field): array
+    {
+        if(!in_array((string)($field['field_type']??''),['single_select','multi_select'],true)){return[];}$json=trim((string)($field['validation_rules']??''));if($json===''||$json==='{}'){return[];}
+        try{$decoded=json_decode($json,true,512,JSON_THROW_ON_ERROR);}catch(\Throwable){return[];}if(!is_array($decoded)||array_is_list($decoded)||$decoded===[]||array_intersect(array_keys($decoded),['min','max','regex','required','min_length','max_length'])!==[]){return[];}
+        $rows=[];$sort=10;foreach($decoded as$key=>$labels){$optionKey=strtolower(trim((string)$key));if(!preg_match('/^[a-z0-9][a-z0-9_-]{0,79}$/',$optionKey)){return[];}if(is_string($labels)){$hu=trim($labels);$en=$hu;}elseif(is_array($labels)){$hu=trim((string)($labels['hu']??''));$en=trim((string)($labels['en']??$hu));}else{return[];}if($hu===''||$en===''){return[];}$rows[]=['option_key'=>$optionKey,'label_hu'=>$hu,'label_en'=>$en,'sort_order'=>$sort,'is_active'=>1];$sort+=10;}return$rows;
     }
 
     /** @return array<string, mixed>|null */

@@ -53,8 +53,8 @@ final class NewsRepository
     {
         $query = $this->connection->pdo()->prepare(
             $this->selectSql()
-            . " INNER JOIN news_recipients nr ON nr.news_id = n.id AND nr.user_id = :user_id"
             . " WHERE n.id = :id AND n.status = 'published' AND n.published_at <= UTC_TIMESTAMP(6)"
+            . ' AND (n.is_company_wide = 1 OR EXISTS (SELECT 1 FROM news_recipients nr WHERE nr.news_id = n.id AND nr.user_id = :user_id))'
             . ' AND (n.expires_at IS NULL OR n.expires_at > UTC_TIMESTAMP(6)) LIMIT 1',
         );
         $query->execute(['id' => $id, 'user_id' => $userId]);
@@ -122,8 +122,8 @@ final class NewsRepository
     public function feedForUser(int $userId, array $filters = [], int $limit = 30): array
     {
         $sql = $this->selectSql()
-            . ' INNER JOIN news_recipients nr ON nr.news_id = n.id AND nr.user_id = :user_id'
             . " WHERE n.status = 'published' AND n.published_at <= UTC_TIMESTAMP(6)"
+            . ' AND (n.is_company_wide = 1 OR EXISTS (SELECT 1 FROM news_recipients nr WHERE nr.news_id = n.id AND nr.user_id = :user_id))'
             . ' AND (n.expires_at IS NULL OR n.expires_at > UTC_TIMESTAMP(6))';
         $parameters = ['user_id' => $userId];
         if (($filters['category_id'] ?? '') !== '') {

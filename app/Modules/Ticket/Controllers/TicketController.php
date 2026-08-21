@@ -9,6 +9,7 @@ use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Http\Request;
 use Intranet\Core\Http\Response;
 use Intranet\Core\Http\UrlGenerator;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Core\View\ViewRenderer;
 use Intranet\Modules\Ticket\DTO\TicketInput;
 use Intranet\Modules\Ticket\Entities\Ticket;
@@ -32,7 +33,7 @@ final class TicketController
 
     public function index(Request $request): Response
     {
-        $user=$this->userId();$view=(string)$request->input('view','requester');$allowed=['requester','created','watched','assigned','queue','unassigned','waiting','breached','critical','recent'];if(!in_array($view,$allowed,true)){$view='requester';}$filters=array_intersect_key($request->all(),array_flip(['public_id','query','status_id','priority_id','category_id','subcategory_id','requester_user_id','destination_organizational_unit_id','assignee_user_id','created_from','created_to','sla']));
+        $user=$this->userId();$view=(string)$request->input('view','requester');$allowed=['requester','created','watched','assigned','queue','unassigned','waiting','breached','critical','recent'];if(!in_array($view,$allowed,true)){$view='requester';}$filters=array_intersect_key($request->all(),array_flip(['public_id','query','status_id','priority_id','category_id','subcategory_id','requester_user_id','destination_organizational_unit_id','assignee_user_id','created_from','created_to','sla']));try{foreach(['created_from','created_to']as$key)if(($filters[$key]??'')!=='')$filters[$key]=BusinessDate::date((string)$filters[$key]);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['details'=>'Érvénytelen dátum.','backUrl'=>$this->urls->to('/tickets')]),422);}
         return Response::html($this->views->render('tickets/index',['items'=>$this->tickets->listForUser($user,$view,$filters),'view'=>$view,'filters'=>$filters,'options'=>$this->options()]));
     }
 
@@ -52,7 +53,7 @@ final class TicketController
     public function show(Request $request): Response
     {
         $ticket=$this->ticket($request);if($ticket===null||!$this->policy->canView($ticket)){return$this->notFound();}$includeInternal=$this->policy->canInternalNote($ticket);$transitions=array_values(array_filter($this->config->transitions($ticket->workflowId),fn(array $tr):bool=>(int)$tr['from_status_id']===$ticket->statusId&&($this->policy->isRequester($ticket)?(bool)$tr['requester_allowed']:$this->policy->canActAsAgent($ticket,(string)$tr['permission_code']))));$values=array_values(array_filter($this->tickets->fieldValues($ticket->id),fn(array $v):bool=>$v['view_permission_code']===null||$this->authorizer->canAny((string)$v['view_permission_code'])));
-        return Response::html($this->views->render('tickets/show',['ticket'=>$ticket,'timeline'=>$this->tickets->timeline($ticket->id,$includeInternal),'files'=>$this->files->forTicket($ticket->id),'watchers'=>$this->tickets->watchers($ticket->id),'relations'=>$this->tickets->relations($ticket->id),'fieldValues'=>$values,'sla'=>$this->tickets->sla($ticket->id),'transitions'=>$transitions,'waitingReasons'=>$this->config->waitingReasons(true),'priorities'=>$this->config->priorities(true),'queueAgents'=>$ticket->queueId===null?[]:$this->config->queueAgents($ticket->queueId),'users'=>$this->config->users(),'canInternal'=>$includeInternal,'canAssign'=>$this->policy->canAssign($ticket,$ticket->assigneeUserId!==null),'canPriority'=>$this->policy->canChangePriority($ticket),'canWatch'=>$this->policy->canManageWatchers($ticket),'canRelation'=>$this->policy->canManageRelations($ticket),'canCancel'=>$this->policy->canCancel($ticket),'created'=>(bool)$request->input('created'),'uploadError'=>(bool)$request->input('upload_error')]));
+        return Response::html($this->views->render('tickets/show',['ticket'=>$ticket,'timeline'=>$this->tickets->timeline($ticket->id,$includeInternal),'assignmentHistory'=>$this->tickets->assignmentHistory($ticket->id),'files'=>$this->files->forTicket($ticket->id),'watchers'=>$this->tickets->watchers($ticket->id),'watcherCandidates'=>$this->tickets->watcherCandidates($ticket->id),'relations'=>$this->tickets->relations($ticket->id),'fieldValues'=>$values,'sla'=>$this->tickets->sla($ticket->id),'transitions'=>$transitions,'waitingReasons'=>$this->config->waitingReasons(true),'priorities'=>$this->config->priorities(true),'queueAgents'=>$ticket->queueId===null?[]:$this->config->queueAgents($ticket->queueId),'canInternal'=>$includeInternal,'canAssign'=>$this->policy->canAssign($ticket,$ticket->assigneeUserId!==null),'canPriority'=>$this->policy->canChangePriority($ticket),'canWatch'=>$this->policy->canManageWatchers($ticket),'canRelation'=>$this->policy->canManageRelations($ticket),'canCancel'=>$this->policy->canCancel($ticket),'created'=>(bool)$request->input('created'),'uploadError'=>(bool)$request->input('upload_error')]));
     }
 
     public function comment(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->comment($t->id,(string)$request->input('body',''),(string)$request->input('visibility','public')==='internal',$this->auditContext($request))); }
@@ -60,7 +61,7 @@ final class TicketController
     public function priority(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->changePriority($t->id,(int)$request->input('priority_id',0),$this->auditContext($request))); }
     public function transition(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->transition($t->id,(int)$request->input('to_status_id',0),$this->nullableInt($request->input('waiting_reason_id')),(string)$request->input('comment',''),$this->auditContext($request))); }
     public function cancel(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->cancel($t->id,(string)$request->input('reason',''),$this->auditContext($request))); }
-    public function watch(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->addWatcher($t->id,(int)$request->input('user_id',$this->userId()))); }
+    public function watch(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->addWatcher($t->id,(int)$request->input('user_id',$this->userId()),(bool)$request->input('outside_scope_confirmed',false),$this->auditContext($request))); }
     public function unwatch(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->removeWatcher($t->id,(int)$request->input('user_id',$this->userId()))); }
     public function relation(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->addRelation($t->id,(int)$request->input('target_ticket_id',0),(string)$request->input('relation_type','related_to'))); }
     public function deleteRelation(Request $request): Response { return$this->action($request,fn(Ticket $t)=>$this->service->removeRelation($t->id,(int)$request->input('relation_id',0))); }
@@ -68,7 +69,7 @@ final class TicketController
 
     private function action(Request $request,callable $action): Response
     {
-        $ticket=$this->ticket($request);if($ticket===null){return$this->notFound();}try{$action($ticket);return Response::redirect($this->urls->to('/tickets/'.$ticket->id.'?saved=1'));}catch(TicketAccessDenied){return$this->notFound();}catch(TicketValidationException){return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to('/tickets/'.$ticket->id)]),422);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to('/tickets/'.$ticket->id)]),409);}
+        $ticket=$this->ticket($request);if($ticket===null){return$this->notFound();}try{$action($ticket);return Response::redirect($this->urls->to('/tickets/'.$ticket->id.'?saved=1'));}catch(TicketAccessDenied){return$this->notFound();}catch(TicketValidationException $e){return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to('/tickets/'.$ticket->id),'details'=>implode(' ',array_merge(...array_values($e->errors)))]),422);}catch(\Throwable){return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to('/tickets/'.$ticket->id)]),409);}
     }
 
     /** @param array<string,list<string>> $errors @param array<string,mixed> $values @param array<string,mixed> $selection @param list<array<string,mixed>> $fields */

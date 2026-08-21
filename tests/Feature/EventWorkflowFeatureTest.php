@@ -95,10 +95,11 @@ final class EventWorkflowFeatureTest extends DatabaseTestCase
 
     public function testAdminRegistrationAttendanceCancellationNotificationAndReport():void
     {
-        $manager=$this->eventService($this->hrManager);$id=$manager->save($this->data(['max_attendees'=>2]));$manager->publish($id);$repository=new EventRepository(self::$connection);$occurrence=(int)$repository->occurrences($id)[0]['id'];
+        $manager=$this->eventService($this->hrManager);$id=$manager->save($this->data(['max_attendees'=>1]));$manager->publish($id);$repository=new EventRepository(self::$connection);$occurrence=(int)$repository->occurrences($id)[0]['id'];
         self::assertSame('registered',$this->registrationService($this->hrManager)->register($occurrence,$this->eligibleOne,true));
+        self::assertSame('waitlisted',$this->registrationService($this->hrManager)->register($occurrence,$this->eligibleTwo,true));
         self::$connection->pdo()->exec("UPDATE event_occurrences SET starts_at=UTC_TIMESTAMP(6)-INTERVAL 2 HOUR,ends_at=UTC_TIMESTAMP(6)-INTERVAL 1 HOUR WHERE id={$occurrence}");$registration=(int)$repository->registration($occurrence,$this->eligibleOne)['id'];$this->registrationService($this->hrManager)->attendance($id,[$registration],'attended');self::assertSame('attended',$repository->registration($occurrence,$this->eligibleOne)['attendance_status']);self::assertSame(1,$repository->report($id)['attended']);
-        $manager->cancel($id,'Szervezési ok');self::assertSame('cancelled',$repository->find($id)['status']);self::assertSame(1,$this->countRows('outbox_events',"event_type='event.cancelled' AND aggregate_id='{$id}'"));self::assertGreaterThanOrEqual(1,$this->countRows('notification_recipients','user_id='.$this->eligibleOne));
+        $manager->cancel($id,'Szervezési ok');self::assertSame('cancelled',$repository->find($id)['status']);self::assertSame(1,$this->countRows('outbox_events',"event_type='event.cancelled' AND aggregate_id='{$id}'"));self::assertGreaterThanOrEqual(1,$this->countRows('notification_recipients','user_id='.$this->eligibleOne));self::assertGreaterThanOrEqual(1,$this->countRows('notification_recipients','user_id='.$this->eligibleTwo));$payload=(string)self::$connection->pdo()->query("SELECT translation_parameters FROM notifications WHERE source_type='event' AND source_id='{$id}' AND type='event.cancelled' ORDER BY id DESC LIMIT 1")->fetchColumn();self::assertStringContainsString('HR workshop',$payload);self::assertStringContainsString('Szervezési ok',$payload);self::assertStringContainsString('original_starts_at',$payload);
     }
 
     public function testRecurringOccurrencesCanBeIndividuallyChangedAndCancelled():void
@@ -106,6 +107,12 @@ final class EventWorkflowFeatureTest extends DatabaseTestCase
         $service=$this->eventService($this->hrManager);$until=date('Y-m-d',strtotime('+20 days'));$id=$service->save($this->data(['recurrence_type'=>'weekly','recurrence_until'=>$until]));$occurrences=(new EventRepository(self::$connection))->occurrences($id);self::assertGreaterThanOrEqual(3,count($occurrences));
         $second=(int)$occurrences[1]['id'];$service->occurrenceUpdate($second,['starts_at'=>date('Y-m-d\TH:i',strtotime('+8 days 10:00')),'ends_at'=>date('Y-m-d\TH:i',strtotime('+8 days 12:00')),'location'=>'Másik terem']);self::assertSame('Másik terem',(new EventRepository(self::$connection))->occurrence($second)['location_override']);
         $third=(int)$occurrences[2]['id'];$service->occurrenceCancel($third,'Oktató nem ér rá');self::assertSame('cancelled',(new EventRepository(self::$connection))->occurrence($third)['status']);
+    }
+
+    public function testNonRecurringEventIgnoresHiddenRecurrenceEndDate():void
+    {
+        $id=$this->eventService($this->hrManager)->save($this->data(['recurrence_type'=>'none','recurrence_until'=>'2200-01-01']));
+        self::assertNull((new EventRepository(self::$connection))->find($id)['recurrence_until']);
     }
 
     public function testReminderWorkerIsIdempotentAndIcsExportWorks():void
