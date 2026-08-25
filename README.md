@@ -20,11 +20,20 @@ Az admin seeder legalább 14 karakteres jelszót követel meg. A System Admin sz
 php bin/console migrate
 php bin/console migrate:status
 php bin/console migrate:down
+php bin/console assets:verify
 php bin/console seed:admin
 php bin/console rbac:assign-role <username> <role-code> <global|org-code>
 php bin/console news:process-schedule
 composer test
 ```
+
+A `composer install` az asset-telepítést és az ellenőrzést is lefuttatja. Sikertelen `assets:verify` mellett a kiadás nem tekinthető telepíthetőnek.
+
+## Publikus oldal és kérdőívek
+
+A `/` útvonal bejelentkezés nélkül kizárólag a külön `news.publish_public` jogosultsággal nyilvánosnak jelölt, teljes vállalati, publikált és nem lejárt híreket mutatja. A munkatársi portál belépés után a `/portal` útvonalon érhető el. A kérdőív/quiz hub a `/surveys`, kezelőfelülete az `/admin/surveys` címen található. A `survey_manager` scoped szerepkör kezeli a tartalmat; a System Admin nem kap automatikusan kérdőív- vagy nyilvános hírpublikálási jogot.
+
+Production telepítési ellenőrzőlista: `docs/production-deployment.md`.
 
 ## Communication modul
 

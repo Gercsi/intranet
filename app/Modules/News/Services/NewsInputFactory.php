@@ -59,6 +59,8 @@ final class NewsInputFactory
             (bool) $request->input('is_featured', false),
             (bool) $request->input('requires_acknowledgement', false),
             $publishAt, $expiresAt, $audience, $translationGroup === '' ? null : $translationGroup,
+            (bool) $request->input('is_public', false),
+            (bool) $request->input('show_author_public', false),
         );
     }
 

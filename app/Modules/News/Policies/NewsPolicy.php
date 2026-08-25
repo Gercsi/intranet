@@ -47,6 +47,11 @@ final class NewsPolicy
         return $this->authorizer->can('news.archive', new PermissionScope($news->ownerOrganizationalUnitId));
     }
 
+    public function canPublishPublic(?int $organizationalUnitId = null): bool
+    {
+        return $this->authorizer->can('news.publish_public', new PermissionScope($organizationalUnitId));
+    }
+
     public function canViewReports(News $news): bool
     {
         return $this->authorizer->can('news.view_reports', new PermissionScope($news->ownerOrganizationalUnitId));

@@ -65,6 +65,7 @@ final class DemoSeederTest extends DatabaseTestCase
         self::assertGreaterThan(0, $this->rowCount("news_target_users ntu INNER JOIN news n ON n.id=ntu.news_id WHERE n.slug LIKE 'demo-hir-%'"));
         self::assertGreaterThan(0, $this->rowCount("user_group_members ugm INNER JOIN users u ON u.id=ugm.user_id WHERE u.username LIKE 'demo.user%' GROUP BY ugm.user_id HAVING COUNT(*)>1"));
         self::assertSame(4, $this->rowCount("ticket_form_templates t INNER JOIN ticket_categories c ON c.id=t.category_id WHERE c.code LIKE 'demo\\_%'"));
+        self::assertSame(0, $this->rowCount("ticket_form_fields f INNER JOIN ticket_form_templates t ON t.id=f.template_id INNER JOIN ticket_categories c ON c.id=t.category_id WHERE c.code LIKE 'demo\\_%' AND f.field_type IN ('single_select','multi_select') AND NOT EXISTS (SELECT 1 FROM ticket_field_options o WHERE o.field_id=f.id AND o.is_active=1)"));
         self::assertSame(4, $this->rowCount("ticket_routing_rules WHERE name LIKE 'Demo routing %'"));
         self::assertSame(0, $this->rowCount('ticket_routing_rules r INNER JOIN ticket_subcategories s ON s.id=r.subcategory_id WHERE r.category_id<>s.category_id'));
         self::assertGreaterThan(0, $this->rowCount("tickets WHERE public_id LIKE 'DEMO-2026-%' AND visibility='restricted'"));

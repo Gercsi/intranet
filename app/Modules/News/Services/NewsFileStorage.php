@@ -27,7 +27,7 @@ final class NewsFileStorage
     ) {
     }
 
-    public function storeAndAttach(UploadedFile $upload, int $newsId, int $userId, string $purpose): int
+    public function storeAndAttach(UploadedFile $upload, int $newsId, int $userId, string $purpose, bool $public = false): int
     {
         if (!$upload->isValid()) { throw new RuntimeException('Invalid uploaded file.'); }
         if ($upload->size <= 0 || $upload->size > $this->maxBytes) { throw new RuntimeException('Uploaded file exceeds the configured size limit.'); }
@@ -51,7 +51,7 @@ final class NewsFileStorage
                 'mime' => $mime, 'extension' => self::ALLOWED[$mime], 'size' => filesize($destination),
                 'sha256' => hash_file('sha256', $destination),
             ], $userId);
-            $this->files->attach($newsId, $fileId, $purpose);
+            $this->files->attach($newsId, $fileId, $purpose, $public);
             return $fileId;
         } catch (\Throwable $exception) {
             @unlink($destination);

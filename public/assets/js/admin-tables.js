@@ -53,6 +53,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('.admin-content table').forEach((table) => {
         if (!table.tHead || !table.tBodies.length || table.dataset.datatableInitialized === 'true') return;
+        table.dataset.adminTable = 'true';
+        table.dataset.pageLength = '5';
         table.dataset.datatableInitialized = 'true';
         table.classList.add('admin-data-table');
         const headers = [...table.tHead.querySelectorAll('th')];

@@ -47,6 +47,11 @@ final class AdminSeeder
         'ticket.reopen_resolved' => ['ticket', 'Megoldott ticket újranyitása'],
         'ticket.reopen_closed' => ['ticket', 'Lezárt ticket emelt szintű újranyitása'],
         'ticket.admin' => ['ticket', 'Ticket konfiguráció kezelése'],
+        'ticket.manage_categories' => ['ticket', 'Ticket-katalógus kezelése'],
+        'ticket.manage_workflow' => ['ticket', 'Ticket workflow kezelése'],
+        'ticket.manage_routing' => ['ticket', 'Ticket routing kezelése'],
+        'ticket.manage_sla' => ['ticket', 'Ticket SLA kezelése'],
+        'ticket.manage_queues' => ['ticket', 'Ticket queue-k kezelése'],
         'news.view' => ['news', 'Célzott hírek megtekintése'],
         'news.create' => ['news', 'Hír létrehozása'],
         'news.edit' => ['news', 'Hír szerkesztése'],
@@ -57,6 +62,17 @@ final class AdminSeeder
         'news.archive' => ['news', 'Hír archiválása'],
         'news.manage_categories' => ['news', 'Hírkategóriák kezelése'],
         'news.view_reports' => ['news', 'Hírriportok megtekintése'],
+        'news.publish_public' => ['news', 'Nyilvános hír publikálása'],
+        'survey.view' => ['survey', 'Célzott kérdőívek kitöltése'],
+        'survey.create' => ['survey', 'Kérdőív létrehozása'],
+        'survey.edit' => ['survey', 'Kérdőív szerkesztése'],
+        'survey.publish' => ['survey', 'Kérdőív megnyitása'],
+        'survey.close' => ['survey', 'Kérdőív lezárása'],
+        'survey.archive' => ['survey', 'Kérdőív archiválása'],
+        'survey.manage_audience' => ['survey', 'Kérdőív célzás kezelése'],
+        'survey.manage_questions' => ['survey', 'Kérdések kezelése'],
+        'survey.view_results' => ['survey', 'Kérdőív eredmények megtekintése'],
+        'survey.link_news' => ['survey', 'Kérdőív hírhez kapcsolása'],
         'event.create' => ['event', 'Esemény létrehozása'],
         'event.edit' => ['event', 'Esemény szerkesztése'],
         'event.view' => ['event', 'Célzott események megtekintése'],
@@ -163,7 +179,8 @@ final class AdminSeeder
             "INSERT IGNORE INTO role_permissions (role_id, permission_id, created_at) "
             . "SELECT r.id, p.id, UTC_TIMESTAMP(6) FROM roles r CROSS JOIN permissions p "
             . "WHERE r.code = 'system_admin' AND (p.code IN ('system.admin','user.manage','role.manage','org.manage','audit.view') "
-            . "OR p.code LIKE 'identity.%' OR p.code LIKE 'organization.%' OR p.code LIKE 'group.%' OR p.code LIKE 'rbac.%' OR p.code = 'event.manage_categories')",
+            . "OR p.code LIKE 'identity.%' OR p.code LIKE 'organization.%' OR p.code LIKE 'group.%' OR p.code LIKE 'rbac.%' "
+            . "OR p.code IN ('event.manage_categories','ticket.manage_categories','ticket.manage_workflow','ticket.manage_routing','ticket.manage_sla','ticket.manage_queues'))",
         );
 
         $priorities = [

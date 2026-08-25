@@ -35,7 +35,7 @@ final class EnterpriseUiRedesignTest extends TestCase
 
         self::assertIsString($entry);
         self::assertIsString($tokens);
-        self::assertStringContainsString('@import url("tokens.css?v=20260818d")', $entry);
+        self::assertStringContainsString('@import url("tokens.css?v=20260821-ace2")', $entry);
         self::assertStringContainsString('--color-primary:', $tokens);
         self::assertStringContainsString('--color-admin-nav-text:', $tokens);
         self::assertStringContainsString('--color-admin-nav-muted:', $tokens);
@@ -56,5 +56,18 @@ final class EnterpriseUiRedesignTest extends TestCase
         self::assertStringContainsString('class="news-list"', $view);
         self::assertStringContainsString('class="quick-links"', $view);
         self::assertStringNotContainsString('dashboard-card', $view);
+    }
+
+    public function testSurveyOnlyManagerCanEnterAdministrationAndSeesContentNavigation(): void
+    {
+        $layout = file_get_contents(dirname(__DIR__, 2) . '/resources/views/layouts/app.php');
+
+        self::assertIsString($layout);
+        self::assertStringContainsString("\$adminHomeUrl = \$hasIdentityAdmin", $layout);
+        self::assertStringContainsString("\$hasSurveyAdmin ? '/admin/surveys' : '/admin/events'", $layout);
+        self::assertSame(2, substr_count($layout, '$url($adminHomeUrl)'));
+        self::assertStringContainsString('$hasNewsAdmin || $hasEventAdmin || $hasSurveyAdmin', $layout);
+        self::assertStringContainsString("str_contains(\$requestPath, '/admin/surveys')", $layout);
+        self::assertStringContainsString('$url(\'/admin/surveys\')', $layout);
     }
 }

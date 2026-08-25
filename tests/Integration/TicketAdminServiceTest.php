@@ -10,6 +10,7 @@ use Intranet\Core\Auth\UserIdentity;
 use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Authorization\PermissionGrantRepository;
 use Intranet\Modules\Ticket\Exceptions\TicketValidationException;
+use Intranet\Modules\Ticket\Repositories\TicketConfigRepository;
 use Intranet\Modules\Ticket\Services\TicketAdminService;
 use Tests\Support\DatabaseTestCase;
 
@@ -38,6 +39,18 @@ final class TicketAdminServiceTest extends DatabaseTestCase
         $pdo->prepare('INSERT INTO ticket_subcategories(category_id,code,name_hu,name_en,is_active) VALUES (?,?,?,?,1)')->execute([$otherCategory,'wrong_'.$suffix,'Idegen alkategória','Foreign subcategory']);$foreignSubcategory=(int)$pdo->lastInsertId();
         try{$service->save('template',['category_id'=>$category,'subcategory_id'=>$foreignSubcategory,'name'=>'Manipulált sablon','version'=>2],$user);self::fail('Foreign subcategory accepted for template.');}catch(TicketValidationException $e){self::assertSame('A kiválasztott alkategória nem tartozik a megadott kategóriához.',$e->errors['subcategory_id'][0]??null);}
         try{$service->save('routing',['name'=>'Manipulált routing','priority_order'=>999,'category_id'=>$category,'subcategory_id'=>$foreignSubcategory,'destination_organizational_unit_id'=>$org,'is_active'=>'1'],$user);self::fail('Foreign subcategory accepted for routing.');}catch(TicketValidationException $e){self::assertSame('A kiválasztott alkategória nem tartozik a megadott kategóriához.',$e->errors['subcategory_id'][0]??null);}
+    }
+
+    public function testSelectFieldInlineOptionsAreNormalizedRenderedAndSynchronised():void
+    {
+        $suffix=bin2hex(random_bytes(5));$user=$this->user('select-options-'.$suffix);$this->assign($user,'ticket_configuration_manager');$service=$this->service($user);$pdo=self::$connection->pdo();$org=(int)$pdo->query('SELECT id FROM organizational_units WHERE is_active=1 ORDER BY id LIMIT 1')->fetchColumn();$workflow=(int)$pdo->query("SELECT id FROM ticket_workflows WHERE code='default'")->fetchColumn();
+        $category=$service->save('category',['owner_organizational_unit_id'=>$org,'code'=>'select_'.$suffix,'name_hu'=>'Select teszt','name_en'=>'Select test','default_workflow_id'=>$workflow,'is_active'=>'1'],$user);$template=$service->save('template',['category_id'=>$category,'name'=>'Select sablon','version'=>1,'is_active'=>'1'],$user);
+        $field=$service->save('field',['template_id'=>$template,'field_key'=>'building','field_type'=>'single_select','label_hu'=>'Épület','label_en'=>'Building','sort_order'=>10,'is_required'=>'1','validation_rules'=>'{"required":true}','options_json'=>'{"A":{"hu":"Főépület","en":"Main building"},"B":"72A"}'],$user);
+        $rows=$pdo->query('SELECT option_key,label_hu,label_en,is_active FROM ticket_field_options WHERE field_id='.$field.' ORDER BY sort_order')->fetchAll();self::assertCount(2,$rows);self::assertSame('a',$rows[0]['option_key']);self::assertSame('Main building',$rows[0]['label_en']);
+        $rendered=(new TicketConfigRepository(self::$connection))->templateFields($template);self::assertCount(2,$rendered[0]['options']);self::assertSame('Főépület',$rendered[0]['options'][0]['label_hu']);
+        $service->save('field',['id'=>$field,'template_id'=>$template,'field_key'=>'building','field_type'=>'single_select','label_hu'=>'Épület','label_en'=>'Building','sort_order'=>10,'is_required'=>'1','validation_rules'=>'{"required":true}','options_json'=>'{"B":{"hu":"72A épület","en":"Building 72A"}}'],$user);
+        self::assertSame(1,(int)$pdo->query('SELECT COUNT(*) FROM ticket_field_options WHERE field_id='.$field.' AND is_active=1')->fetchColumn());self::assertSame('Building 72A',(string)$pdo->query("SELECT label_en FROM ticket_field_options WHERE field_id={$field} AND option_key='b'")->fetchColumn());
+        $pdo->prepare("INSERT INTO ticket_form_fields(template_id,field_key,field_type,label_hu,label_en,is_required,sort_order,validation_rules) VALUES (?,'legacy_select','single_select','Régi select','Legacy select',1,20,?)")->execute([$template,'{"A":"Első","B":"Második"}']);$legacyId=(int)$pdo->lastInsertId();$legacyFields=(new TicketConfigRepository(self::$connection))->templateFields($template);$legacy=array_values(array_filter($legacyFields,static fn(array$row):bool=>(int)$row['id']===$legacyId))[0];self::assertCount(2,$legacy['options']);self::assertSame('a',$legacy['options'][0]['option_key']);
     }
 
     private function service(int $user): TicketAdminService { $auth=$this->auth($user);return new TicketAdminService(self::$connection,new Authorizer($auth,new PermissionGrantRepository(self::$connection)),new AuditLogger(self::$connection)); }

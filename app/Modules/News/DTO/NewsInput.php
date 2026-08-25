@@ -19,6 +19,8 @@ final class NewsInput
         public readonly ?string $expiresAt,
         public readonly NewsAudience $audience,
         public readonly ?string $translationGroupId = null,
+        public readonly bool $public = false,
+        public readonly bool $showAuthorPublic = true,
     ) {
     }
 }

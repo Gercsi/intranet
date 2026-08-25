@@ -17,6 +17,7 @@ use Intranet\Modules\News\Repositories\NewsRepository;
 use Intranet\Modules\News\Services\NewsReadService;
 use Intranet\Modules\News\Services\NewsContentSanitizer;
 use Intranet\Modules\Event\Repositories\EventRepository;
+use Intranet\Modules\Survey\Repositories\SurveyRepository;
 
 final class NewsFeedController
 {
@@ -28,6 +29,7 @@ final class NewsFeedController
         private readonly NewsReadService $readService,
         private readonly NewsContentSanitizer $sanitizer,
         private readonly EventRepository $events,
+        private readonly SurveyRepository $surveys,
         private readonly Authorizer $authorizer,
         private readonly AuthContext $auth,
         private readonly ViewRenderer $views,
@@ -59,6 +61,7 @@ final class NewsFeedController
             'news' => $news, 'safeBody' => $this->sanitizer->sanitize($news->body), 'files' => $this->files->forNews($id),
             'acknowledged' => $this->reads->hasAcknowledged($id, (int) $this->auth->id()),
             'acknowledgedNow' => (bool) $request->input('acknowledged'),
+            'linkedSurveys' => $this->surveys->linkedForNews($id,(int)$this->auth->id()),
         ]));
     }
 

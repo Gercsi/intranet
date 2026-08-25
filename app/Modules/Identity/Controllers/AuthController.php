@@ -34,7 +34,7 @@ final class AuthController
     public function showLogin(Request $request): Response
     {
         if ($this->auth->check()) {
-            return Response::redirect($this->urls->to($this->auth->user()?->mustChangePassword ? '/password/change' : '/'));
+                return Response::redirect($this->urls->to($this->auth->user()?->mustChangePassword ? '/password/change' : '/portal'));
         }
         return Response::html($this->views->render('auth/login', [], 'layouts/minimal'));
     }
@@ -76,7 +76,7 @@ final class AuthController
             ], 'layouts/minimal'), $status);
         }
         $this->sessionAuth->login($result->identity);
-        return Response::redirect($this->urls->to($result->identity->mustChangePassword ? '/password/change' : '/'));
+        return Response::redirect($this->urls->to($result->identity->mustChangePassword ? '/password/change' : '/portal'));
     }
 
     public function showPasswordChange(Request $request): Response
@@ -85,7 +85,7 @@ final class AuthController
             return Response::redirect($this->urls->to('/login'));
         }
         if (!$this->auth->user()?->mustChangePassword) {
-            return Response::redirect($this->urls->to('/'));
+            return Response::redirect($this->urls->to('/portal'));
         }
         return Response::html($this->views->render('auth/change-password', [], 'layouts/minimal'));
     }
@@ -97,7 +97,7 @@ final class AuthController
             return Response::redirect($this->urls->to('/login'));
         }
         if (!$user->mustChangePassword) {
-            return Response::redirect($this->urls->to('/'));
+            return Response::redirect($this->urls->to('/portal'));
         }
 
         $password = (string) $request->input('password', '');
@@ -121,7 +121,7 @@ final class AuthController
             oldValues: ['must_change_password' => true], newValues: ['must_change_password' => false],
             requestId: (string) $request->attribute('request_id'), ipAddress: $request->ipAddress(), userAgent: $request->header('user-agent'),
         );
-        return Response::redirect($this->urls->to('/'));
+        return Response::redirect($this->urls->to('/portal'));
     }
 
     public function logout(Request $request): Response

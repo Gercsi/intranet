@@ -6,6 +6,7 @@ declare(strict_types=1);
 use Intranet\Core\Database\AdminSeeder;
 use Intranet\Core\Database\DemoSeeder;
 use Intranet\Core\Database\MigrationRunner;
+use Intranet\Core\Assets\AssetVerifier;
 use Intranet\Core\Audit\AuditLogger;
 use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Authorization\Authorizer;
@@ -36,6 +37,14 @@ try {
         case 'migrate':
             $versions = $runner->migrate();
             echo $versions === [] ? "No pending migrations.\n" : 'Applied: ' . implode(', ', $versions) . "\n";
+            break;
+        case 'assets:verify':
+            $missing = (new AssetVerifier())->missing($services['base_path'] . '/public');
+            if ($missing !== []) {
+                foreach ($missing as $asset) { fwrite(STDERR, "MISSING OR EMPTY: {$asset}\n"); }
+                exit(1);
+            }
+            echo 'Asset verification passed (' . count(AssetVerifier::required()) . " files).\n";
             break;
         case 'migrate:status':
             foreach ($runner->status() as $version => $status) {
@@ -96,7 +105,7 @@ try {
             echo "Events published: {$result['published']}; reminders: {$result['reminders']}; occurrences completed: {$result['completed']}.\n";
             break;
         default:
-            echo "Commands: migrate, migrate:status, migrate:down, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, ticket:monitor-sla, event:process-reminders\n";
+            echo "Commands: migrate, migrate:status, migrate:down, assets:verify, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, ticket:monitor-sla, event:process-reminders\n";
             break;
     }
 } catch (Throwable $exception) {

@@ -4,7 +4,6 @@
 /composer-setup.php
 /composer-installer.sig
 /vendor/
-/public/assets/vendor/
 /storage/logs/*.log
 /storage/cache/*
 /storage/tmp/*

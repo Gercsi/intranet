@@ -19,8 +19,8 @@ final class NewsRepository
     public function create(NewsInput $input, int $authorUserId, string $slug): int
     {
         $query = $this->connection->pdo()->prepare(
-            "INSERT INTO news (category_id, owner_organizational_unit_id, author_user_id, slug, locale, title, summary, body, status, approval_status, is_featured, is_company_wide, requires_acknowledgement, publish_at, expires_at, translation_group_id, created_at, updated_at) "
-            . "VALUES (:category, :owner_org, :author, :slug, :locale, :title, :summary, :body, 'draft', 'not_submitted', :featured, :company_wide, :ack, :publish_at, :expires_at, :translation_group, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
+            "INSERT INTO news (category_id, owner_organizational_unit_id, author_user_id, slug, locale, title, summary, body, status, approval_status, is_featured, is_company_wide, is_public, show_author_public, requires_acknowledgement, publish_at, expires_at, translation_group_id, created_at, updated_at) "
+            . "VALUES (:category, :owner_org, :author, :slug, :locale, :title, :summary, :body, 'draft', 'not_submitted', :featured, :company_wide, :public, :show_author_public, :ack, :publish_at, :expires_at, :translation_group, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
         );
         $query->execute($this->inputParameters($input) + ['author' => $authorUserId, 'slug' => $slug]);
         return (int) $this->connection->pdo()->lastInsertId();
@@ -30,7 +30,7 @@ final class NewsRepository
     {
         $query = $this->connection->pdo()->prepare(
             'UPDATE news SET category_id = :category, owner_organizational_unit_id = :owner_org, locale = :locale, title = :title, '
-            . 'summary = :summary, body = :body, is_featured = :featured, is_company_wide = :company_wide, '
+            . 'summary = :summary, body = :body, is_featured = :featured, is_company_wide = :company_wide, is_public = :public, show_author_public = :show_author_public, '
             . 'requires_acknowledgement = :ack, publish_at = :publish_at, expires_at = :expires_at, '
             . 'translation_group_id = :translation_group, version = version + 1, updated_at = UTC_TIMESTAMP(6) '
             . 'WHERE id = :id AND version = :version',
@@ -60,6 +60,21 @@ final class NewsRepository
         $query->execute(['id' => $id, 'user_id' => $userId]);
         $row = $query->fetch();
         return is_array($row) ? News::fromRow($row) : null;
+    }
+
+    public function findPublic(int $id): ?News
+    {
+        $query = $this->connection->pdo()->prepare($this->selectSql() . " WHERE n.id=:id AND n.is_public=1 AND n.is_company_wide=1 AND n.status='published' AND n.published_at<=UTC_TIMESTAMP(6) AND (n.expires_at IS NULL OR n.expires_at>UTC_TIMESTAMP(6)) AND NOT EXISTS(SELECT 1 FROM news_target_organizational_units x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_groups x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_roles x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_users x WHERE x.news_id=n.id) LIMIT 1");
+        $query->execute(['id'=>$id]);
+        $row=$query->fetch();
+        return is_array($row) ? News::fromRow($row) : null;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public function publicFeed(int $limit=20): array
+    {
+        $sql=$this->selectSql() . " WHERE n.is_public=1 AND n.is_company_wide=1 AND n.status='published' AND n.published_at<=UTC_TIMESTAMP(6) AND (n.expires_at IS NULL OR n.expires_at>UTC_TIMESTAMP(6)) AND NOT EXISTS(SELECT 1 FROM news_target_organizational_units x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_groups x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_roles x WHERE x.news_id=n.id) AND NOT EXISTS(SELECT 1 FROM news_target_users x WHERE x.news_id=n.id) ORDER BY n.is_featured DESC,n.published_at DESC,n.id DESC LIMIT ".max(1,min($limit,100));
+        return $this->connection->pdo()->query($sql)->fetchAll();
     }
 
     /** @param array<string, mixed> $filters @return list<array<string, mixed>> */
@@ -186,6 +201,7 @@ final class NewsRepository
             'locale' => $input->locale, 'title' => $input->title, 'summary' => $input->summary,
             'body' => $input->body, 'featured' => $input->featured ? 1 : 0,
             'company_wide' => $input->audience->companyWide ? 1 : 0, 'ack' => $input->requiresAcknowledgement ? 1 : 0,
+            'public' => $input->public ? 1 : 0, 'show_author_public' => $input->showAuthorPublic ? 1 : 0,
             'publish_at' => $input->publishAt, 'expires_at' => $input->expiresAt, 'translation_group' => $input->translationGroupId,
         ];
     }
@@ -193,7 +209,8 @@ final class NewsRepository
     private function selectSql(): string
     {
         return "SELECT n.*, nc.name_hu AS category_name, nc.name_en AS category_name_en, u.display_name AS author_name, "
-            . "(SELECT nf.file_id FROM news_files nf WHERE nf.news_id = n.id AND nf.purpose = 'featured' LIMIT 1) AS featured_file_id "
+            . "(SELECT nf.file_id FROM news_files nf WHERE nf.news_id = n.id AND nf.purpose = 'featured' LIMIT 1) AS featured_file_id, "
+            . "(SELECT nf.file_id FROM news_files nf WHERE nf.news_id = n.id AND nf.purpose = 'featured' AND nf.is_public=1 LIMIT 1) AS public_featured_file_id "
             . 'FROM news n INNER JOIN news_categories nc ON nc.id = n.category_id INNER JOIN users u ON u.id = n.author_user_id';
     }
 }

@@ -53,6 +53,7 @@ use Intranet\Modules\News\Controllers\NewsCategoryController;
 use Intranet\Modules\News\Controllers\NewsFeedController;
 use Intranet\Modules\News\Controllers\NewsFileController;
 use Intranet\Modules\News\Controllers\NewsReportController;
+use Intranet\Modules\News\Controllers\PublicNewsController;
 use Intranet\Modules\News\Policies\NewsPolicy;
 use Intranet\Modules\News\Repositories\NewsAudienceRepository;
 use Intranet\Modules\News\Repositories\NewsCategoryRepository;
@@ -88,6 +89,11 @@ use Intranet\Modules\Ticket\Services\TicketAdminService;
 use Intranet\Modules\Ticket\Services\TicketFileStorage;
 use Intranet\Modules\Ticket\Services\TicketService;
 use Intranet\Modules\Ticket\Services\TicketSlaService;
+use Intranet\Modules\Survey\Controllers\SurveyController;
+use Intranet\Modules\Survey\Controllers\SurveyAdminController;
+use Intranet\Modules\Survey\Policies\SurveyPolicy;
+use Intranet\Modules\Survey\Repositories\SurveyRepository;
+use Intranet\Modules\Survey\Services\SurveyService;
 
 final class AppFactory
 {
@@ -134,6 +140,7 @@ final class AppFactory
 
         $newsRepository = new NewsRepository($connection);
         $eventRepository = new EventRepository($connection);
+        $surveyRepository = new SurveyRepository($connection);
         $newsAudienceRepository = new NewsAudienceRepository($connection);
         $newsCategoryRepository = new NewsCategoryRepository($connection);
         $newsLookupRepository = new NewsLookupRepository($connection);
@@ -151,11 +158,11 @@ final class AppFactory
         $newsAdminController = new NewsAdminController(
             $newsRepository, $newsAudienceRepository, $newsCategoryRepository, $newsLookupRepository,
             $newsFileRepository, $newsFileStorage, new NewsInputFactory((string) $config->get('app.timezone', 'Europe/Budapest')),
-            $newsService, $newsContentSanitizer, $newsPolicy, $authorizer, $auth, $views, $urls, (string) $config->get('app.timezone', 'Europe/Budapest'),
+            $newsService, $newsContentSanitizer, $newsPolicy, $surveyRepository, $authorizer, $auth, $views, $urls, (string) $config->get('app.timezone', 'Europe/Budapest'),
         );
         $newsFeedController = new NewsFeedController(
             $newsRepository, $newsCategoryRepository, $newsFileRepository, $newsReadRepository,
-            new NewsReadService($newsRepository, $newsReadRepository, $auth), $newsContentSanitizer, $eventRepository, $authorizer, $auth, $views, $urls,
+            new NewsReadService($newsRepository, $newsReadRepository, $auth), $newsContentSanitizer, $eventRepository, $surveyRepository, $authorizer, $auth, $views, $urls,
         );
         $newsCategoryController = new NewsCategoryController(
             $newsCategoryRepository, new NewsCategoryService($newsCategoryRepository, $authorizer, $auth, $audit),
@@ -163,6 +170,7 @@ final class AppFactory
         );
         $newsReportController = new NewsReportController($newsRepository, new NewsReportRepository($connection), $newsPolicy, $views);
         $newsFileController = new NewsFileController($newsFileRepository, $newsRepository, $newsPolicy, $newsFileStorage, $auth, $authorizer);
+        $publicNewsController = new PublicNewsController($newsRepository, $newsFileRepository, $newsFileStorage, $newsContentSanitizer, $views);
 
         $ticketRepository = new TicketRepository($connection);
         $ticketConfigRepository = new TicketConfigRepository($connection);
@@ -206,6 +214,11 @@ final class AppFactory
         $eventAdminController = new EventAdminController($eventRepository, $eventAudience, $eventFiles, $eventFileStorage, $eventService, $newsContentSanitizer, $eventRegistrations, $eventPolicy, $authorizer, $auth, $views, $urls, (string) $config->get('app.timezone', 'Europe/Budapest'));
         $eventFileController = new EventFileController($eventFiles, $eventRepository, $eventPolicy, $eventFileStorage, $auth);
 
+        $surveyPolicy = new SurveyPolicy($authorizer);
+        $surveyService = new SurveyService($connection,$surveyRepository,$surveyPolicy,$auth,$audit,$config->requireString('app.key'));
+        $surveyController = new SurveyController($surveyRepository,$surveyService,$auth,$views,$urls);
+        $surveyAdminController = new SurveyAdminController($surveyRepository,$surveyService,$surveyPolicy,$newsLookupRepository,$auth,$views,$urls);
+
         $router = new Router();
         $router->add('GET', '/login', [$authController, 'showLogin']);
         $router->add('POST', '/login', [$authController, 'login']);
@@ -213,11 +226,26 @@ final class AppFactory
         $router->add('GET', '/password/change', [$authController, 'showPasswordChange'], [$authRequired]);
         $router->add('POST', '/password/change', [$authController, 'changePassword'], [$authRequired]);
         $router->add('POST', '/locale', [$localeController, 'update']);
-        $router->add('GET', '/', [$newsFeedController, 'index'], [$authRequired]);
+        $router->add('GET', '/', [$publicNewsController, 'index']);
+        $router->add('GET', '/public/news/{id:\\d+}', [$publicNewsController, 'show']);
+        $router->add('GET', '/public/news-files/{id:\\d+}', [$publicNewsController, 'file']);
+        $router->add('GET', '/portal', [$newsFeedController, 'index'], [$authRequired]);
         $router->add('GET', '/news/{id:\\d+}', [$newsFeedController, 'show'], [$authRequired]);
         $router->add('POST', '/news/{id:\\d+}/acknowledge', [$newsFeedController, 'acknowledge'], [$authRequired]);
         $router->add('GET', '/news-files/{id:\\d+}', [$newsFileController, 'download'], [$authRequired]);
         $router->add('GET', '/admin/news', [$newsAdminController, 'index'], [$authRequired]);
+        $router->add('GET', '/surveys', [$surveyController, 'index'], [$authRequired]);
+        $router->add('GET', '/surveys/{id:\\d+}', [$surveyController, 'show'], [$authRequired]);
+        $router->add('POST', '/surveys/{id:\\d+}/submit', [$surveyController, 'submit'], [$authRequired]);
+        $router->add('GET', '/admin/surveys', [$surveyAdminController, 'index'], [$authRequired]);
+        $router->add('GET', '/admin/surveys/create', [$surveyAdminController, 'create'], [$authRequired]);
+        $router->add('POST', '/admin/surveys', [$surveyAdminController, 'save'], [$authRequired]);
+        $router->add('GET', '/admin/surveys/{id:\\d+}/edit', [$surveyAdminController, 'edit'], [$authRequired]);
+        $router->add('POST', '/admin/surveys/{id:\\d+}/questions', [$surveyAdminController, 'question'], [$authRequired]);
+        $router->add('POST', '/admin/surveys/{id:\\d+}/questions/delete', [$surveyAdminController, 'deleteQuestion'], [$authRequired]);
+        $router->add('POST', '/admin/surveys/{id:\\d+}/{action:open|closed|archived|duplicate}', [$surveyAdminController, 'action'], [$authRequired]);
+        $router->add('GET', '/admin/surveys/{id:\\d+}/report', [$surveyAdminController, 'report'], [$authRequired]);
+        $router->add('GET', '/admin/surveys/{id:\\d+}/export', [$surveyAdminController, 'export'], [$authRequired]);
         $router->add('GET', '/admin/news/create', [$newsAdminController, 'create'], [$authRequired]);
         $router->add('POST', '/admin/news', [$newsAdminController, 'store'], [$authRequired]);
         $router->add('GET', '/admin/news/categories', [$newsCategoryController, 'index'], [$authRequired]);

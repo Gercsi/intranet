@@ -33,6 +33,7 @@ final class NewsService
     {
         $actor = $this->requireActor();
         if (!$this->policy->canCreate($input->ownerOrganizationalUnitId)) { throw new NewsAccessDenied('news.create denied'); }
+        $this->assertPublicAccess($input);
         $this->assertAudienceScope($input->audience, $input->ownerOrganizationalUnitId, ['news.create']);
         $input = $this->sanitize($input);
         return $this->connection->transaction(function () use ($input, $actor, $auditContext): int {
@@ -49,6 +50,8 @@ final class NewsService
         $actor = $this->requireActor();
         $existing = $this->requireNews($id);
         if (!$this->policy->canEdit($existing)) { throw new NewsAccessDenied('news.edit denied'); }
+        if ($existing->public !== $input->public && !$this->policy->canPublishPublic($existing->ownerOrganizationalUnitId)) { throw new NewsAccessDenied('news.publish_public denied'); }
+        $this->assertPublicAccess($input);
         if (!in_array($existing->effectiveState(), ['draft','rejected'], true)) { throw new RuntimeException('Only draft or rejected news can be edited.'); }
         $this->assertAudienceScope($input->audience, $input->ownerOrganizationalUnitId, ['news.edit', 'news.edit_own']);
         $input = $this->sanitize($input);
@@ -90,6 +93,7 @@ final class NewsService
         $actor = $this->requireActor();
         $news = $this->requireNews($id);
         if (!$this->policy->canApprove($news)) { throw new NewsAccessDenied('news.approve denied'); }
+        if ($news->public && !$this->policy->canPublishPublic($news->ownerOrganizationalUnitId)) { throw new NewsAccessDenied('news.publish_public denied'); }
         if ($news->approvalStatus !== 'pending_approval') { throw new RuntimeException('News is not pending approval.'); }
         $this->assertAudienceScope($this->audiences->get($id, $news->companyWide), $news->ownerOrganizationalUnitId, ['news.approve']);
         $publicationScope = $this->publicationScope('news.approve', $news->ownerOrganizationalUnitId);
@@ -131,6 +135,7 @@ final class NewsService
         $actor = $this->requireActor();
         $news = $this->requireNews($id);
         if (!$this->policy->canPublish($news)) { throw new NewsAccessDenied('news.publish denied'); }
+        if ($news->public && !$this->policy->canPublishPublic($news->ownerOrganizationalUnitId)) { throw new NewsAccessDenied('news.publish_public denied'); }
         if ($news->status === 'archived') { throw new RuntimeException('Archived news cannot be published.'); }
         $this->assertAudienceScope($this->audiences->get($id, $news->companyWide), $news->ownerOrganizationalUnitId, ['news.publish']);
         $publicationScope = $this->publicationScope('news.publish', $news->ownerOrganizationalUnitId);
@@ -184,12 +189,24 @@ final class NewsService
     {
         return new NewsInput($input->categoryId, $input->ownerOrganizationalUnitId, $input->title, $input->summary,
             $this->sanitizer->sanitize($input->body), $input->locale, $input->featured, $input->requiresAcknowledgement,
-            $input->publishAt, $input->expiresAt, $input->audience, $input->translationGroupId);
+            $input->publishAt, $input->expiresAt, $input->audience, $input->translationGroupId,
+            $input->public, $input->showAuthorPublic);
     }
 
     private function isFuture(?string $date): bool
     {
         return $date !== null && strtotime($date . ' UTC') > time();
+    }
+
+    private function assertPublicAccess(NewsInput $input): void
+    {
+        if (!$input->public) { return; }
+        if (!$this->policy->canPublishPublic($input->ownerOrganizationalUnitId)) {
+            throw new NewsAccessDenied('news.publish_public denied');
+        }
+        if (!$input->audience->companyWide || $input->audience->organizationalUnitIds !== [] || $input->audience->groupIds !== [] || $input->audience->roleIds !== [] || $input->audience->userIds !== []) {
+            throw new RuntimeException('Public news must target only the whole company.');
+        }
     }
 
     private function now(): string { return gmdate('Y-m-d H:i:s'); }

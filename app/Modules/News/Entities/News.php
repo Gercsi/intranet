@@ -23,6 +23,8 @@ final class News
             isset($row['category_name_en']) ? (string) $row['category_name_en'] : '',
             isset($row['author_name']) ? (string) $row['author_name'] : '',
             $row['rejection_reason'] === null ? null : (string) $row['rejection_reason'],
+            (bool) ($row['is_public'] ?? false),
+            (bool) ($row['show_author_public'] ?? true),
         );
     }
 
@@ -52,6 +54,8 @@ final class News
         public readonly string $categoryNameEn = '',
         public readonly string $authorName = '',
         public readonly ?string $rejectionReason = null,
+        public readonly bool $public = false,
+        public readonly bool $showAuthorPublic = true,
     ) {
     }
 
