@@ -17,7 +17,7 @@ final class AdminUxAssetsTest extends TestCase
         self::assertStringContainsString('responsive: true', $script);
         self::assertStringContainsString("search: 'Keresés:'", $script);
         self::assertStringContainsString("bottomEnd: 'paging'", $script);
-        self::assertStringContainsString("document.querySelectorAll('.admin-content table')", $script);
+        self::assertStringContainsString("document.querySelectorAll('.admin-content table, table[data-data-table]')", $script);
     }
 
     public function testDependentSubcategoryFilterClearsStaleValuesAndHasEmptyStates(): void

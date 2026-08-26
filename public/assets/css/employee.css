@@ -62,6 +62,22 @@
 .timeline-item { position: relative; padding: 0 0 1.35rem .45rem; overflow-wrap: anywhere; }
 .timeline-item::before { position: absolute; top: .28rem; left: -1.28rem; width: .58rem; height: .58rem; border: 2px solid var(--color-surface); border-radius: 50%; content: ""; background: var(--color-primary); box-shadow: 0 0 0 1px var(--color-border-strong); }
 .internal-note { padding: .7rem; background: var(--color-warning-soft); border-left: 3px solid var(--ace-yellow); border-radius: var(--radius-sm); }
+.ticket-conversation-item { display: flex; padding-left: 0; }
+.ticket-conversation-item::before { display: none; }
+.ticket-conversation-item.is-own { justify-content: flex-end; }
+.ticket-message { width: fit-content; max-width: 78%; padding: .75rem 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); overflow-wrap: anywhere; word-break: break-word; }
+.ticket-message-own { background: var(--color-primary-soft); border-color: color-mix(in srgb, var(--color-primary) 25%, var(--color-border)); }
+.ticket-message-other { background: var(--color-surface-subtle); }
+.ticket-message-meta { margin-bottom: .3rem; color: var(--color-text-muted); font-size: .8rem; }
+.ticket-message-body { white-space: normal; }
+.ticket-conversation-item.is-internal { display: block; }
+.ticket-conversation-item .internal-note { width: 100%; max-width: 100%; }
+.internal-note-label { margin-bottom: .3rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.ticket-status-change { margin-top: .25rem; font-weight: 600; }
+
+@media (max-width: 575.98px) {
+    .ticket-message { max-width: 92%; }
+}
 .event-meta { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .5rem 1rem; }
 .event-meta dt { color: var(--color-text-muted); font-weight: 600; }
 .event-meta dd { margin: 0; }

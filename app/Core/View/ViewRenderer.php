@@ -8,6 +8,7 @@ use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Authorization\Authorizer;
 use Intranet\Core\Http\UrlGenerator;
 use Intranet\Core\I18n\Translator;
+use Intranet\Core\I18n\DateTimeFormatter;
 use Intranet\Core\Security\CsrfTokenManager;
 use Intranet\Core\Security\Escaper;
 use RuntimeException;
@@ -22,6 +23,7 @@ final class ViewRenderer
         private readonly CsrfTokenManager $csrf,
         private readonly AuthContext $auth,
         private readonly ?Authorizer $authorizer = null,
+        private readonly ?DateTimeFormatter $dateTimeFormatter = null,
     ) {
     }
 
@@ -36,6 +38,11 @@ final class ViewRenderer
         $currentUser = $this->auth->user();
         $can = fn (string $permission): bool => $this->authorizer?->can($permission) ?? false;
         $canAny = fn (string $permission): bool => $this->authorizer?->canAny($permission) ?? false;
+        $formatter = $this->dateTimeFormatter ?? new DateTimeFormatter();
+        $dateTime = fn (?string $value): string => $formatter->dateTime($value);
+        $dateOnly = fn (?string $value): string => $formatter->date($value);
+        $timeOnly = fn (?string $value): string => $formatter->time($value);
+        $dateTimeInput = fn (?string $value): string => $formatter->input($value);
         $locale = $this->translator->locale();
         extract($data, EXTR_SKIP);
 

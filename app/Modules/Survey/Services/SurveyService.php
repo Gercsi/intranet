@@ -7,19 +7,21 @@ namespace Intranet\Modules\Survey\Services;
 use Intranet\Core\Audit\AuditLogger;
 use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Database\Connection;
+use Intranet\Core\Validation\BusinessDate;
 use Intranet\Modules\Survey\Policies\SurveyPolicy;
 use Intranet\Modules\Survey\Repositories\SurveyRepository;
 use RuntimeException;
 
 final class SurveyService
 {
-    public function __construct(private readonly Connection $connection,private readonly SurveyRepository $surveys,private readonly SurveyPolicy $policy,private readonly AuthContext $auth,private readonly AuditLogger $audit,private readonly string $appKey){}
+    public function __construct(private readonly Connection $connection,private readonly SurveyRepository $surveys,private readonly SurveyPolicy $policy,private readonly AuthContext $auth,private readonly AuditLogger $audit,private readonly string $appKey,private readonly string $timezone='Europe/Budapest'){}
 
     /** @param array<string,mixed> $data */
     public function save(array $data): int
     {
         $actor=$this->actor();$owner=filter_var($data['owner_organizational_unit_id']??null,FILTER_VALIDATE_INT)?:null;$id=(int)($data['id']??0);$permission=$id?'survey.edit':'survey.create';if(!$this->policy->can($permission,$owner))throw new RuntimeException('403');
         $data['owner_organizational_unit_id']=$owner;
+        foreach(['open_at','close_at']as$key)if(trim((string)($data[$key]??''))!=='')$data[$key]=BusinessDate::utcDateTime((string)$data[$key],$this->timezone);
         return $this->connection->transaction(function()use($data,$actor,$id){$saved=$this->surveys->save($data,$actor);$this->surveys->replaceTargets($saved,['organizational_units'=>$this->ids($data['organizational_unit_ids']??[]),'groups'=>$this->ids($data['group_ids']??[]),'roles'=>$this->ids($data['role_ids']??[]),'users'=>$this->ids($data['user_ids']??[])]);$this->audit->record($id?'survey.updated':'survey.created',$actor,'survey',(string)$saved,newValues:['title'=>$data['title']??'']);return$saved;});
     }
     /** @param array<string,mixed> $data */
@@ -27,6 +29,13 @@ final class SurveyService
     public function deleteQuestion(int$surveyId,int$questionId):void{$this->requireManaged($surveyId,'survey.manage_questions');$this->surveys->deleteQuestion($surveyId,$questionId);$this->audit->record('survey.question_deleted',$this->actor(),'survey_question',(string)$questionId,metadata:['survey_id'=>$surveyId]);}
     public function transition(int $id,string $status): void {$permission=match($status){'open'=>'survey.publish','closed'=>'survey.close','archived'=>'survey.archive',default=>throw new RuntimeException('Invalid status')};$this->requireManaged($id,$permission);if($status==='open'&&$this->surveys->questions($id)===[])throw new RuntimeException('Legalább egy kérdés szükséges.');$this->surveys->transition($id,$status);$this->audit->record('survey.'.$status,$this->actor(),'survey',(string)$id);}
     public function duplicate(int $id): int {$this->requireManaged($id,'survey.edit');$new=$this->surveys->duplicate($id,$this->actor());$this->audit->record('survey.duplicated',$this->actor(),'survey',(string)$new,metadata:['source'=>$id]);return$new;}
+
+    /** @return array<string,mixed>|null */
+    public function completedSubmission(int $surveyId): ?array
+    {
+        $userId=$this->actor();
+        return $this->surveys->completedSubmission($surveyId,$userId,hash_hmac('sha256',$surveyId.':'.$userId,$this->appKey));
+    }
 
     /** @param array<string,mixed> $answers */
     public function submit(int $surveyId,array $answers,bool $anonymous): array

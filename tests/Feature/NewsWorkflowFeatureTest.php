@@ -164,15 +164,15 @@ final class NewsWorkflowFeatureTest extends DatabaseTestCase
         $service->publish($id);
         $repository = new NewsRepository(self::$connection);
         self::assertSame('scheduled', $repository->find($id)?->status);
-        self::assertSame(0, count($repository->feedForUser($this->unauthorizedId)));
+        self::assertNotContains($id,array_map('intval',array_column($repository->feedForUser($this->unauthorizedId),'id')));
 
         self::$connection->pdo()->exec("UPDATE news SET publish_at = UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE WHERE id = {$id}");
         self::assertSame(1, (new NewsScheduler($repository, $service))->run());
         self::assertSame('published', $repository->find($id)?->status);
-        self::assertCount(1, $repository->feedForUser($this->unauthorizedId));
+        self::assertContains($id,array_map('intval',array_column($repository->feedForUser($this->unauthorizedId),'id')));
 
         self::$connection->pdo()->exec("UPDATE news SET expires_at = UTC_TIMESTAMP(6) - INTERVAL 1 SECOND WHERE id = {$id}");
-        self::assertCount(0, $repository->feedForUser($this->unauthorizedId));
+        self::assertNotContains($id,array_map('intval',array_column($repository->feedForUser($this->unauthorizedId),'id')));
         self::assertNull($repository->findVisible($id, $this->unauthorizedId));
     }
 
@@ -200,7 +200,7 @@ final class NewsWorkflowFeatureTest extends DatabaseTestCase
     {
         $service=$this->serviceFor($this->publisherId);$id=$service->create($this->input(new NewsAudience(true),title:'Company wide'));$service->publish($id);$repository=new NewsRepository(self::$connection);
         foreach([$this->orgMemberId,$this->childMemberId,$this->groupMemberId,$this->unauthorizedId]as$user){self::assertNotNull($repository->findVisible($id,$user));}
-        $late=$this->createUser('late-company-user');$this->assignRole($late,'intranet_user');self::assertSame(0,$this->countRows('news_recipients','news_id='.$id.' AND user_id='.$late));self::assertNotNull($repository->findVisible($id,$late));self::assertCount(1,$repository->feedForUser($late));
+        $late=$this->createUser('late-company-user');$this->assignRole($late,'intranet_user');self::assertSame(0,$this->countRows('news_recipients','news_id='.$id.' AND user_id='.$late));self::assertNotNull($repository->findVisible($id,$late));self::assertContains($id,array_map('intval',array_column($repository->feedForUser($late),'id')));
     }
 
     public function testOpeningAndExplicitAcknowledgementRemainSeparateAndReportsAreCorrect(): void

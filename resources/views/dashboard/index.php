@@ -3,8 +3,7 @@ $allItems = array_values($items ?? []);
 $featuredItems = array_values(array_filter($allItems, static fn (array $item): bool => (bool) $item['is_featured']));
 $featuredStory = $featuredItems[0] ?? null;
 $latest = array_slice(array_values(array_filter($allItems, static fn (array $item): bool => $featuredStory === null || (int) $item['id'] !== (int) $featuredStory['id'])), 0, 5);
-$date = static fn (?string $value): string => $value === null ? '' : (new DateTimeImmutable($value, new DateTimeZone('UTC')))->format('Y. m. d.');
-$eventDate = static fn (string $value): DateTimeImmutable => (new DateTimeImmutable($value, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($eventTimezone));
+$eventDate = static fn (string $value): DateTimeImmutable => new DateTimeImmutable($dateTime($value), new DateTimeZone($eventTimezone));
 $categoryName = static fn (array $item): string => $locale === 'en' ? (string) $item['category_name_en'] : (string) $item['category_name'];
 ?>
 <section aria-labelledby="portal-title">
@@ -37,7 +36,7 @@ $categoryName = static fn (array $item): string => $locale === 'en' ? (string) $
                             <div class="story-kicker"><?= $e($categoryName($featuredStory)) ?> · <?= $e(mb_strtoupper($featuredStory['locale'])) ?></div>
                             <h2 id="featured-news-title"><a class="stretched-link text-reset text-decoration-none" href="<?= $e($url('/news/' . $featuredStory['id'])) ?>"><?= $e($featuredStory['title']) ?></a></h2>
                             <p class="text-secondary"><?= $e($featuredStory['summary']) ?></p>
-                            <div class="story-meta"><?= $e($featuredStory['author_name']) ?> · <?= $e($date($featuredStory['published_at'])) ?></div>
+                            <div class="story-meta"><?= $e($featuredStory['author_name']) ?> · <?= $e($dateOnly($featuredStory['published_at'])) ?></div>
                         </div>
                     </article>
                 </section>
@@ -54,7 +53,7 @@ $categoryName = static fn (array $item): string => $locale === 'en' ? (string) $
                             <article class="news-list-item">
                                 <?php if ($item['featured_file_id'] !== null): ?><img class="news-list-thumb" src="<?= $e($url('/news-files/' . $item['featured_file_id'])) ?>" alt="" loading="lazy"><?php else: ?><div class="news-list-placeholder" aria-hidden="true"><?= $e($locale === 'en' ? 'News' : 'Hír') ?></div><?php endif; ?>
                                 <div>
-                                    <div class="story-meta"><?= $e($categoryName($item)) ?> · <?= $e($date($item['published_at'])) ?> · <?= $e(mb_strtoupper($item['locale'])) ?></div>
+                                    <div class="story-meta"><?= $e($categoryName($item)) ?> · <?= $e($dateOnly($item['published_at'])) ?> · <?= $e(mb_strtoupper($item['locale'])) ?></div>
                                     <h3><a class="stretched-link text-reset text-decoration-none" href="<?= $e($url('/news/' . $item['id'])) ?>"><?= $e($item['title']) ?></a></h3>
                                     <p><?= $e($item['summary']) ?></p>
                                 </div>

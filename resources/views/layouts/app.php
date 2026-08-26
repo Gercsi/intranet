@@ -1,6 +1,7 @@
 <?php
 $requestPath = (string) (parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/');
 $isAdmin = str_contains($requestPath, '/admin/');
+$useDataTables = $isAdmin || preg_match('#/tickets/?$#', $requestPath) === 1;
 $isActive = static fn (string $needle): string => str_contains($requestPath, $needle) ? ' active' : '';
 $hasNewsAdmin = $canAny('news.create') || $canAny('news.edit') || $canAny('news.edit_own') || $canAny('news.approve') || $canAny('news.publish') || $canAny('news.manage_categories');
 $hasTicketAnalytics = $canAny('ticket.analytics.view_own_scope') || $canAny('ticket.analytics.view_org') || $canAny('ticket.analytics.view_descendants') || $canAny('ticket.analytics.view_global');
@@ -31,7 +32,7 @@ $profileText = $locale === 'en' ? 'Profile menu' : 'Profilmenü';
     <meta name="theme-color" content="#00567C">
     <title><?= $e($t('app.name')) ?></title>
     <link rel="stylesheet" href="<?= $e($url('/assets/vendor/bootstrap/css/bootstrap.min.css')) ?>">
-    <?php if($isAdmin):?><link rel="stylesheet" href="<?= $e($url('/assets/vendor/datatables/dataTables.bootstrap5-3.0.2.min.css')) ?>"><link rel="stylesheet" href="<?= $e($url('/assets/vendor/datatables/responsive.bootstrap5-4.0.2.min.css')) ?>"><?php endif;?>
+    <?php if($useDataTables):?><link rel="stylesheet" href="<?= $e($url('/assets/vendor/datatables/dataTables.bootstrap5-3.0.2.min.css')) ?>"><link rel="stylesheet" href="<?= $e($url('/assets/vendor/datatables/responsive.bootstrap5-4.0.2.min.css')) ?>"><?php endif;?>
     <link rel="stylesheet" href="<?= $e($url('/assets/css/app.css?v=20260824-home-link-fix')) ?>">
 </head>
 <body class="<?= $isAdmin ? 'admin-shell' : 'employee-shell' ?>">
@@ -89,10 +90,11 @@ $profileText = $locale === 'en' ? 'Profile menu' : 'Profilmenü';
         <main id="main-content" class="admin-content"><div class="admin-content-inner"><?= $content ?></div></main>
     <?php endif; ?>
     <script src="<?= $e($url('/assets/vendor/bootstrap/js/bootstrap.bundle.min.js')) ?>" defer></script>
-    <?php if($isAdmin):?><script src="<?= $e($url('/assets/vendor/datatables/jquery-3.7.1.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables-3.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables.bootstrap5-3.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables.responsive-4.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/responsive.bootstrap5-4.0.2.min.js')) ?>" defer></script><?php endif;?>
+    <?php if($useDataTables):?><script src="<?= $e($url('/assets/vendor/datatables/jquery-3.7.1.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables-3.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables.bootstrap5-3.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/dataTables.responsive-4.0.2.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/vendor/datatables/responsive.bootstrap5-4.0.2.min.js')) ?>" defer></script><?php endif;?>
     <script src="<?= $e($url('/assets/js/app.js?v=20260821-ticket-options')) ?>" defer></script>
     <script src="<?= $e($url('/assets/js/form-labels.js?v=20260821-ticket-options')) ?>" defer></script>
-    <?php if($isAdmin):?><script src="<?= $e($url('/assets/js/admin-tables.js?v=20260821-ace')) ?>" defer></script><?php endif;?>
+    <?php if($isAdmin):?><script src="<?= $e($url('/assets/js/searchable-multiselect.js?v=20260826-uat')) ?>" defer></script><?php endif;?>
+    <?php if($useDataTables):?><script src="<?= $e($url('/assets/js/admin-tables.js?v=20260826-uat')) ?>" defer></script><?php endif;?>
     <script src="<?= $e($url('/assets/js/news-editor.js')) ?>" defer></script>
     <script src="<?= $e($url('/assets/js/survey-picker.js')) ?>" defer></script>
     <?php if(str_contains($requestPath,'/admin/tickets/analytics')):?><script src="<?= $e($url('/assets/vendor/chartjs/chart.umd.min.js')) ?>" defer></script><script src="<?= $e($url('/assets/js/ticket-analytics.js?v=20260821-ace')) ?>" defer></script><?php endif;?>

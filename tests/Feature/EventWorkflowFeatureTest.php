@@ -73,7 +73,7 @@ final class EventWorkflowFeatureTest extends DatabaseTestCase
         self::assertStringNotContainsString('<script',(string)$stored['description']);self::assertStringNotContainsString('onclick',(string)$stored['description']);self::assertNotNull($repository->visible($id,$this->eligibleOne));self::assertNotNull($repository->visible($id,$this->viewerOnly));self::assertNull($repository->visible($id,$this->outsider));
         $controller=$this->eventController($this->eligibleOne);self::assertSame(200,$controller->index(new Request('GET','/events'))->status());$showRequest=(new Request('GET','/events/'.$id))->withAttribute('route_vars',['id'=>(string)$id]);$show=$controller->show($showRequest);self::assertSame(200,$show->status());self::assertStringContainsString('HR workshop',$show->body());
         $occurrence=(int)$repository->occurrences($id)[0]['id'];self::assertSame('registered',$this->registrationService($this->eligibleOne)->register($occurrence));
-        $this->expectException(EventAccessDenied::class);$this->registrationService($this->viewerOnly)->register($occurrence);
+        try{$this->registrationService($this->viewerOnly)->register($occurrence);self::fail('Ineligible viewer registered.');}catch(EventValidationException $exception){self::assertStringContainsString('Nem tartozol a jogosult célcsoportba.',implode(' ',array_merge(...array_values($exception->errors))));}
     }
 
     public function testApprovalRejectionDirectAndScheduledPublication():void
@@ -107,6 +107,19 @@ final class EventWorkflowFeatureTest extends DatabaseTestCase
         $service=$this->eventService($this->hrManager);$until=date('Y-m-d',strtotime('+20 days'));$id=$service->save($this->data(['recurrence_type'=>'weekly','recurrence_until'=>$until]));$occurrences=(new EventRepository(self::$connection))->occurrences($id);self::assertGreaterThanOrEqual(3,count($occurrences));
         $second=(int)$occurrences[1]['id'];$service->occurrenceUpdate($second,['starts_at'=>date('Y-m-d\TH:i',strtotime('+8 days 10:00')),'ends_at'=>date('Y-m-d\TH:i',strtotime('+8 days 12:00')),'location'=>'Másik terem']);self::assertSame('Másik terem',(new EventRepository(self::$connection))->occurrence($second)['location_override']);
         $third=(int)$occurrences[2]['id'];$service->occurrenceCancel($third,'Oktató nem ér rá');self::assertSame('cancelled',(new EventRepository(self::$connection))->occurrence($third)['status']);
+    }
+
+    public function testRecurringRegistrationIsOccurrenceScopedAndInheritsCapacity():void
+    {
+        $service=$this->eventService($this->hrManager);$until=date('Y-m-d',strtotime('+20 days'));
+        $id=$service->save($this->data(['recurrence_type'=>'weekly','recurrence_until'=>$until,'max_attendees'=>1,'waitlist_enabled'=>1]));$service->publish($id);
+        $repository=new EventRepository(self::$connection);$occurrences=$repository->occurrences($id);self::assertGreaterThanOrEqual(2,count($occurrences));
+        $first=(int)$occurrences[0]['id'];$second=(int)$occurrences[1]['id'];
+        self::assertSame('registered',$this->registrationService($this->eligibleOne)->register($first));
+        self::assertSame('registered',$this->registrationService($this->eligibleOne)->register($second));
+        self::assertSame('waitlisted',$this->registrationService($this->eligibleTwo)->register($first));
+        try{$this->registrationService($this->eligibleOne)->register($first);self::fail('Duplicate occurrence registration succeeded.');}catch(EventValidationException $exception){self::assertStringContainsString('már jelentkeztél',implode(' ',array_merge(...array_values($exception->errors))));}
+        self::assertSame(2,$this->countRows('event_registrations','user_id='.$this->eligibleOne.' AND event_id='.$id." AND status='registered'"));
     }
 
     public function testNonRecurringEventIgnoresHiddenRecurrenceEndDate():void

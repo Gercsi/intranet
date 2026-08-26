@@ -41,7 +41,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     document.querySelectorAll('.employee-content input, .employee-content select, .employee-content textarea, .admin-content input, .admin-content select, .admin-content textarea').forEach((control, index) => {
         const type = (control.getAttribute('type') || '').toLowerCase();
-        if (!control.name || ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset'].includes(type) || hasVisibleLabel(control)) return;
+        if (!control.name || control.closest('.survey-question') || ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset'].includes(type) || hasVisibleLabel(control)) return;
         const name = normalizedName(control);
         const text = control.dataset.label || labels[name] || control.getAttribute('placeholder') || fallback(name);
         if (!text) return;

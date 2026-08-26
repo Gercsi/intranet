@@ -55,8 +55,19 @@ final class EventController
         if(!$this->authorizer->canAny('event.view'))return$this->forbidden();
         $id=$this->id($request);$user=$this->user();$event=$this->events->visible($id,$user);
         if($event===null)return Response::html($this->views->render('errors/404'),404);
-        $occurrences=$this->events->occurrences($id);$now=time();foreach($occurrences as&$occurrence){$occurrence['my_registration']=$this->events->registration((int)$occurrence['id'],$user);$capacityAvailable=$occurrence['capacity']===null||(int)$occurrence['registered_count']<(int)$occurrence['capacity']||(bool)$occurrence['waitlist_enabled'];$windowOpen=($occurrence['registration_open_at']===null||strtotime($occurrence['registration_open_at'].' UTC')<=$now)&&($occurrence['registration_deadline']===null||strtotime($occurrence['registration_deadline'].' UTC')>=$now);$occurrence['registration_available']=(bool)$occurrence['registration_enabled']&&$occurrence['status']==='scheduled'&&$windowOpen&&$capacityAvailable;}unset($occurrence);
-        return Response::html($this->views->render('events/show',['event'=>$event,'occurrences'=>$occurrences,'safeBody'=>$this->sanitizer->sanitize((string)$event['description']),'files'=>$this->files->forEvent($id),'eligible'=>$this->audience->eligible($id,$user),'registrationSaved'=>(bool)$request->input('registration_saved'),'timezone'=>$this->timezone]));
+        $occurrences=$this->events->occurrences($id);$now=time();$eligible=$this->audience->eligible($id,$user);foreach($occurrences as&$occurrence){
+            $occurrence['my_registration']=$this->events->registration((int)$occurrence['id'],$user);
+            $full=$occurrence['capacity']!==null&&(int)$occurrence['registered_count']>=(int)$occurrence['capacity'];
+            $occurrence['registration_available']=false;$occurrence['registration_unavailable_reason']=null;$occurrence['registration_cta']='register';
+            if($occurrence['status']==='cancelled')$occurrence['registration_unavailable_reason']='Ezt az alkalmat lemondták.';
+            elseif(!(bool)$occurrence['registration_enabled'])$occurrence['registration_unavailable_reason']='A jelentkezés erre az alkalomra nem engedélyezett.';
+            elseif(!$eligible)$occurrence['registration_unavailable_reason']='Nem tartozol a jogosult célcsoportba.';
+            elseif($occurrence['registration_open_at']!==null&&strtotime($occurrence['registration_open_at'].' UTC')>$now)$occurrence['registration_unavailable_reason']='A jelentkezési időszak még nem kezdődött el.';
+            elseif($occurrence['registration_deadline']!==null&&strtotime($occurrence['registration_deadline'].' UTC')<$now)$occurrence['registration_unavailable_reason']='A jelentkezési határidő lejárt.';
+            elseif($full&&!(bool)$occurrence['waitlist_enabled'])$occurrence['registration_unavailable_reason']='Az esemény betelt.';
+            else{$occurrence['registration_available']=true;$occurrence['registration_cta']=$full?'waitlist':'register';}
+        }unset($occurrence);
+        return Response::html($this->views->render('events/show',['event'=>$event,'occurrences'=>$occurrences,'safeBody'=>$this->sanitizer->sanitize((string)$event['description']),'files'=>$this->files->forEvent($id),'eligible'=>$eligible,'registrationSaved'=>(bool)$request->input('registration_saved'),'timezone'=>$this->timezone]));
     }
 
     public function register(Request $request):Response{return$this->registrationAction($request,true);}
@@ -77,7 +88,7 @@ final class EventController
         $occurrence=$this->id($request);
         try{if($register)$this->registrations->register($occurrence);else$this->registrations->cancel($occurrence);$row=$this->events->occurrence($occurrence);return Response::redirect($this->urls->to('/events/'.(int)$row['event_id'].'?registration_saved=1'));}
         catch(EventAccessDenied){return$this->forbidden();}
-        catch(EventValidationException $exception){return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to('/events'),'details'=>implode(' ',array_merge(...array_values($exception->errors)))]),422);}
+        catch(EventValidationException $exception){$row=$this->events->occurrence($occurrence);$back=$row===null?'/events':'/events/'.(int)$row['event_id'];return Response::html($this->views->render('errors/operation',['backUrl'=>$this->urls->to($back),'details'=>implode(' ',array_merge(...array_values($exception->errors)))]),422);}
     }
     private function user():int{return$this->auth->id()??throw new EventAccessDenied();}
     private function id(Request $request):int{$vars=$request->attribute('route_vars',[]);return(int)($vars['id']??0);}

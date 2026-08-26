@@ -8,7 +8,7 @@ $attachments = array_values(array_filter($files, static fn (array $file): bool =
         <div class="story-kicker"><?= $e($locale === 'en' ? $news->categoryNameEn : $news->categoryName) ?> · <?= $e(mb_strtoupper($news->locale)) ?><?php if ($news->featured): ?> · <?= $e($t('news.featured')) ?><?php endif; ?></div>
         <h1><?= $e($news->title) ?></h1>
         <p class="lead text-secondary mb-3"><?= $e($news->summary) ?></p>
-        <div class="story-meta"><?= $e($news->authorName) ?> · <?= $e($news->publishedAt ?? $news->publishAt ?? $news->createdAt) ?></div>
+        <div class="story-meta"><?= $e($news->authorName) ?> · <?= $e($dateTime($news->publishedAt ?? $news->publishAt ?? $news->createdAt)) ?></div>
     </header>
     <?php if ($featured !== []): ?><img class="news-detail-image mb-4" src="<?= $e($url('/news-files/' . $featured[0]['id'])) ?>" alt="" fetchpriority="high"><?php endif; ?>
     <div class="news-rich-content"><?php /* allowlist-purified again on read for legacy records */ ?><?= $safeBody ?></div>

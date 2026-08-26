@@ -24,7 +24,7 @@ final class SurveyRepository
     /** @return list<array<string,mixed>> */
     public function hubForUser(int $userId): array
     {
-        $q=$this->connection->pdo()->prepare($this->visibleSql()." AND s.discoverability='listed' ORDER BY COALESCE(s.open_at,s.created_at) DESC");$q->execute($this->visibilityParams($userId));return $q->fetchAll();
+        $q=$this->connection->pdo()->prepare($this->visibleSql(false)." AND s.discoverability='listed' ORDER BY COALESCE(s.open_at,s.created_at) DESC");$q->execute($this->visibilityParams($userId));return $q->fetchAll();
     }
 
     /** @return array<string,mixed>|null */
@@ -35,6 +35,7 @@ final class SurveyRepository
 
     /** @return array<string,mixed>|null */
     public function find(int $id): ?array {$q=$this->connection->pdo()->prepare('SELECT s.*,ou.name owner_name FROM surveys s LEFT JOIN organizational_units ou ON ou.id=s.owner_organizational_unit_id WHERE s.id=:id');$q->execute(['id'=>$id]);$r=$q->fetch();return is_array($r)?$r:null;}
+    /** @return array<string,mixed>|null */ public function completedSubmission(int$id,int$userId,string$hash):?array{$q=$this->connection->pdo()->prepare('SELECT id,score,max_score,percentage,submitted_at FROM survey_responses WHERE survey_id=:survey AND (respondent_user_id=:user OR respondent_hash=:hash) ORDER BY submitted_at DESC,id DESC LIMIT 1');$q->execute(['survey'=>$id,'user'=>$userId,'hash'=>$hash]);$row=$q->fetch();return is_array($row)?$row:null;}
     /** @return list<array<string,mixed>> */
     public function questions(int $id): array {$q=$this->connection->pdo()->prepare('SELECT * FROM survey_questions WHERE survey_id=:id ORDER BY sort_order,id');$q->execute(['id'=>$id]);return $q->fetchAll();}
 
@@ -81,9 +82,10 @@ final class SurveyRepository
 
     /** @return list<string> */
     private function jsonList(string $value): array {$value=trim($value);if($value==='')return[];if(str_starts_with($value,'[')){try{$v=json_decode($value,true,512,JSON_THROW_ON_ERROR);return is_array($v)?array_values(array_map('strval',$v)):[];}catch(\Throwable){}}return array_values(array_filter(array_map('trim',preg_split('/\R/',$value)?:[]),fn($v)=>$v!==''));}
-    private function visibleSql(): string
+    private function visibleSql(bool $availableOnly=true): string
     {
-        return "SELECT s.*,ou.name owner_name,EXISTS(SELECT 1 FROM survey_responses own_response WHERE own_response.survey_id=s.id AND own_response.respondent_user_id=:uid_completed) completed_by_user FROM surveys s LEFT JOIN organizational_units ou ON ou.id=s.owner_organizational_unit_id WHERE s.status='open' AND (s.open_at IS NULL OR s.open_at<=UTC_TIMESTAMP(6)) AND (s.close_at IS NULL OR s.close_at>UTC_TIMESTAMP(6)) AND (s.is_company_wide=1 OR EXISTS(SELECT 1 FROM survey_target_users t WHERE t.survey_id=s.id AND t.user_id=:uid_user) OR EXISTS(SELECT 1 FROM survey_target_groups t INNER JOIN user_group_members gm ON gm.group_id=t.group_id WHERE t.survey_id=s.id AND gm.user_id=:uid_group) OR EXISTS(SELECT 1 FROM survey_target_roles t INNER JOIN user_role_assignments ura ON ura.role_id=t.role_id WHERE t.survey_id=s.id AND ura.user_id=:uid_role) OR EXISTS(SELECT 1 FROM survey_target_organizational_units t INNER JOIN user_organizational_units uou ON uou.user_id=:uid_org WHERE t.survey_id=s.id AND (uou.organizational_unit_id=t.organizational_unit_id OR (s.include_descendants=1 AND EXISTS(SELECT 1 FROM organizational_unit_closure c WHERE c.ancestor_id=t.organizational_unit_id AND c.descendant_id=uou.organizational_unit_id)))))";
+        $availability=$availableOnly?"s.status='open' AND (s.open_at IS NULL OR s.open_at<=UTC_TIMESTAMP(6)) AND (s.close_at IS NULL OR s.close_at>UTC_TIMESTAMP(6))":"s.status IN ('open','closed') AND (s.open_at IS NULL OR s.open_at<=UTC_TIMESTAMP(6))";
+        return "SELECT s.*,ou.name owner_name,(s.status='closed' OR (s.close_at IS NOT NULL AND s.close_at<=UTC_TIMESTAMP(6))) is_expired,EXISTS(SELECT 1 FROM survey_responses own_response WHERE own_response.survey_id=s.id AND own_response.respondent_user_id=:uid_completed) completed_by_user FROM surveys s LEFT JOIN organizational_units ou ON ou.id=s.owner_organizational_unit_id WHERE {$availability} AND (s.is_company_wide=1 OR EXISTS(SELECT 1 FROM survey_target_users t WHERE t.survey_id=s.id AND t.user_id=:uid_user) OR EXISTS(SELECT 1 FROM survey_target_groups t INNER JOIN user_group_members gm ON gm.group_id=t.group_id WHERE t.survey_id=s.id AND gm.user_id=:uid_group) OR EXISTS(SELECT 1 FROM survey_target_roles t INNER JOIN user_role_assignments ura ON ura.role_id=t.role_id WHERE t.survey_id=s.id AND ura.user_id=:uid_role) OR EXISTS(SELECT 1 FROM survey_target_organizational_units t INNER JOIN user_organizational_units uou ON uou.user_id=:uid_org WHERE t.survey_id=s.id AND (uou.organizational_unit_id=t.organizational_unit_id OR (s.include_descendants=1 AND EXISTS(SELECT 1 FROM organizational_unit_closure c WHERE c.ancestor_id=t.organizational_unit_id AND c.descendant_id=uou.organizational_unit_id)))))";
     }
     /** @return array<string,int> */ private function visibilityParams(int$uid):array{return['uid_completed'=>$uid,'uid_user'=>$uid,'uid_group'=>$uid,'uid_role'=>$uid,'uid_org'=>$uid];}
 }

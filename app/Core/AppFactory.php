@@ -24,6 +24,7 @@ use Intranet\Core\Http\Middleware\SecurityHeadersMiddleware;
 use Intranet\Core\Http\Router;
 use Intranet\Core\Http\UrlGenerator;
 use Intranet\Core\I18n\Translator;
+use Intranet\Core\I18n\DateTimeFormatter;
 use Intranet\Core\Logging\LoggerFactory;
 use Intranet\Core\Security\CsrfTokenManager;
 use Intranet\Core\Security\Escaper;
@@ -111,7 +112,7 @@ final class AppFactory
             (string) $config->get('app.locale', 'hu'),
             (string) $config->get('app.fallback_locale', 'en'),
         );
-        $views = new ViewRenderer($baseDir . '/resources/views', new Escaper(), $translator, $urls, $csrf, $auth, $authorizer);
+        $views = new ViewRenderer($baseDir . '/resources/views', new Escaper(), $translator, $urls, $csrf, $auth, $authorizer, new DateTimeFormatter((string) $config->get('app.timezone', 'Europe/Budapest')));
         $logger = LoggerFactory::create($baseDir . '/storage/logs/intranet.log', (string) $config->get('logging.level', 'warning'));
         $errorHandler = new ErrorHandler($logger, $views, (bool) $config->get('app.debug', false));
 

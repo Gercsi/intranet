@@ -23,6 +23,7 @@ final class AssetVerifier
             'assets/css/app.css',
             'assets/js/app.js',
             'assets/js/admin-tables.js',
+            'assets/js/searchable-multiselect.js',
             'assets/js/survey-picker.js',
         ];
     }

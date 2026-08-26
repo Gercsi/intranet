@@ -101,8 +101,8 @@ final class TicketRepository
     /** @return list<array<string,mixed>> */
     public function timeline(int $ticketId,bool $includeInternal): array
     {
-        $history=$this->connection->pdo()->prepare("SELECT h.id,'history' item_type,h.event_type,h.field_name,h.old_value,h.new_value,h.occurred_at,u.display_name actor_name,NULL body,NULL visibility FROM ticket_history h LEFT JOIN users u ON u.id=h.actor_user_id WHERE h.ticket_id=:ticket");$history->execute(['ticket'=>$ticketId]);$items=$history->fetchAll();
-        $sql="SELECT c.id,'comment' item_type,IF(c.visibility='internal','internal_note','public_comment') event_type,NULL field_name,NULL old_value,NULL new_value,c.created_at occurred_at,u.display_name actor_name,c.body,c.visibility FROM ticket_comments c INNER JOIN users u ON u.id=c.author_user_id WHERE c.ticket_id=:ticket AND c.deleted_at IS NULL".($includeInternal?'':" AND c.visibility='public'");
+        $history=$this->connection->pdo()->prepare("SELECT h.id,'history' item_type,h.event_type,h.field_name,h.old_value,h.new_value,h.occurred_at,h.actor_user_id,u.display_name actor_name,NULL body,NULL visibility FROM ticket_history h LEFT JOIN users u ON u.id=h.actor_user_id WHERE h.ticket_id=:ticket");$history->execute(['ticket'=>$ticketId]);$items=$history->fetchAll();
+        $sql="SELECT c.id,'comment' item_type,IF(c.visibility='internal','internal_note','public_comment') event_type,NULL field_name,NULL old_value,NULL new_value,c.created_at occurred_at,c.author_user_id actor_user_id,u.display_name actor_name,c.body,c.visibility FROM ticket_comments c INNER JOIN users u ON u.id=c.author_user_id WHERE c.ticket_id=:ticket AND c.deleted_at IS NULL".($includeInternal?'':" AND c.visibility='public'");
         $comments=$this->connection->pdo()->prepare($sql);$comments->execute(['ticket'=>$ticketId]);$items=array_merge($items,$comments->fetchAll());
         usort($items,static fn(array $a,array $b):int=>strcmp((string)$a['occurred_at'],(string)$b['occurred_at']));return $items;
     }

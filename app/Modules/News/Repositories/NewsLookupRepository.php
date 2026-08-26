@@ -17,7 +17,7 @@ final class NewsLookupRepository
     {
         $pdo = $this->connection->pdo();
         return [
-            'organizationalUnits' => $pdo->query("SELECT id, code, name, type FROM organizational_units WHERE is_active = 1 AND deleted_at IS NULL ORDER BY name")->fetchAll(),
+            'organizationalUnits' => $pdo->query("SELECT ou.id,ou.code,ou.name,ou.type,GROUP_CONCAT(ancestor.name ORDER BY closure.depth DESC SEPARATOR ' / ') path FROM organizational_units ou LEFT JOIN organizational_unit_closure closure ON closure.descendant_id=ou.id LEFT JOIN organizational_units ancestor ON ancestor.id=closure.ancestor_id WHERE ou.is_active=1 AND ou.deleted_at IS NULL GROUP BY ou.id,ou.code,ou.name,ou.type ORDER BY path,ou.name")->fetchAll(),
             'groups' => $pdo->query("SELECT id, code, name FROM user_groups WHERE is_active = 1 ORDER BY name")->fetchAll(),
             'roles' => $pdo->query('SELECT id, code, name FROM roles ORDER BY name')->fetchAll(),
             'users' => $pdo->query("SELECT id, username, display_name FROM users WHERE status = 'active' ORDER BY display_name")->fetchAll(),

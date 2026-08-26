@@ -79,7 +79,7 @@ final class TicketConfigRepository
     /** @return array<string, mixed>|null */
     public function transition(int $workflowId, int $fromStatusId, int $toStatusId): ?array
     {
-        $query = $this->connection->pdo()->prepare('SELECT tr.*, ts.code to_code FROM ticket_workflow_transitions tr INNER JOIN ticket_statuses ts ON ts.id=tr.to_status_id WHERE tr.workflow_id=:workflow AND tr.from_status_id=:source AND tr.to_status_id=:target AND tr.is_active=1 LIMIT 1');
+        $query = $this->connection->pdo()->prepare('SELECT tr.*,fs.code from_code,COALESCE(fs.name_hu,fs.code) from_name,ts.code to_code,COALESCE(ts.name_hu,ts.code) to_name FROM ticket_workflow_transitions tr INNER JOIN ticket_statuses fs ON fs.id=tr.from_status_id INNER JOIN ticket_statuses ts ON ts.id=tr.to_status_id WHERE tr.workflow_id=:workflow AND tr.from_status_id=:source AND tr.to_status_id=:target AND tr.is_active=1 LIMIT 1');
         $query->execute(['workflow' => $workflowId, 'source' => $fromStatusId, 'target' => $toStatusId]);
         $row = $query->fetch();
         return is_array($row) ? $row : null;

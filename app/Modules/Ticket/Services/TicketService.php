@@ -115,7 +115,7 @@ final class TicketService
             if(in_array($to,['open','in_progress'],true)){$fields['resolved_at']=null;$fields['closed_at']=null;}
             $this->tickets->updateFields($ticket->id,$fields,$ticket->version);
             if($ticket->statusCode==='waiting'&&$to!=='waiting'){$this->sla->resume($ticket->id);}if($to==='waiting'){$this->sla->pause($ticket->id,$reason);}if($to==='resolved'){$this->sla->resolved($ticket->id);}
-            $this->tickets->history($ticket->id,$actor,$to==='in_progress'&&in_array($ticket->statusCode,['resolved','closed'],true)?'ticket_reopened':'status_changed','status',['code'=>$ticket->statusCode],['code'=>$to,'waiting_reason_id'=>$reason['id']??null]);
+            $this->tickets->history($ticket->id,$actor,$to==='in_progress'&&in_array($ticket->statusCode,['resolved','closed'],true)?'ticket_reopened':'status_changed','status',['id'=>$ticket->statusId,'code'=>$ticket->statusCode,'name'=>$ticket->statusName],['id'=>$toStatusId,'code'=>$to,'name'=>$transition['to_name'],'waiting_reason_id'=>$reason['id']??null]);
             if($comment!==''){$this->tickets->addComment($ticket->id,$actor,'public',$comment);}
             $event=match($to){'waiting'=>'ticket.waiting','resolved'=>'ticket.resolved','closed'=>'ticket.closed','in_progress'=>in_array($ticket->statusCode,['resolved','closed'],true)?'ticket.reopened':'ticket.status_changed',default=>'ticket.status_changed'};$this->events->outbox($event,$ticket->id,['from'=>$ticket->statusCode,'to'=>$to]);
             $this->audit->record('ticket.status_changed',$actor,'ticket',(string)$ticket->id,oldValues:['status'=>$ticket->statusCode],newValues:['status'=>$to,'waiting_reason_id'=>$reason['id']??null],metadata:$auditContext);
