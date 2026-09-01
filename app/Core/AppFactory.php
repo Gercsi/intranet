@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Intranet\Core;
 
 use Intranet\Core\Audit\AuditLogger;
+use Intranet\Core\Audience\AudienceResolver;
 use Intranet\Core\Auth\AuthenticationManager;
 use Intranet\Core\Auth\AuthContext;
 use Intranet\Core\Auth\LocalAuthenticationProvider;
@@ -26,6 +27,12 @@ use Intranet\Core\Http\UrlGenerator;
 use Intranet\Core\I18n\Translator;
 use Intranet\Core\I18n\DateTimeFormatter;
 use Intranet\Core\Logging\LoggerFactory;
+use Intranet\Core\Mail\MailConfiguration;
+use Intranet\Core\Mail\MailHealthService;
+use Intranet\Core\Mail\MailQueueRepository;
+use Intranet\Core\Mail\MessageTemplateRepository;
+use Intranet\Core\Mail\SmtpTransport;
+use Intranet\Core\Mail\TemplateRenderer;
 use Intranet\Core\Security\CsrfTokenManager;
 use Intranet\Core\Security\Escaper;
 use Intranet\Core\Session\DatabaseSessionHandler;
@@ -54,6 +61,8 @@ use Intranet\Modules\News\Controllers\NewsCategoryController;
 use Intranet\Modules\News\Controllers\NewsFeedController;
 use Intranet\Modules\News\Controllers\NewsFileController;
 use Intranet\Modules\News\Controllers\NewsReportController;
+use Intranet\Modules\News\Controllers\NewsEngagementController;
+use Intranet\Modules\News\Controllers\EngagementAdminController;
 use Intranet\Modules\News\Controllers\PublicNewsController;
 use Intranet\Modules\News\Policies\NewsPolicy;
 use Intranet\Modules\News\Repositories\NewsAudienceRepository;
@@ -62,6 +71,7 @@ use Intranet\Modules\News\Repositories\NewsFileRepository;
 use Intranet\Modules\News\Repositories\NewsLookupRepository;
 use Intranet\Modules\News\Repositories\NewsReadRepository;
 use Intranet\Modules\News\Repositories\NewsReportRepository;
+use Intranet\Modules\News\Repositories\NewsEngagementRepository;
 use Intranet\Modules\News\Repositories\NewsRepository;
 use Intranet\Modules\News\Services\NewsCategoryService;
 use Intranet\Modules\News\Services\NewsContentSanitizer;
@@ -69,6 +79,7 @@ use Intranet\Modules\News\Services\NewsFileStorage;
 use Intranet\Modules\News\Services\NewsInputFactory;
 use Intranet\Modules\News\Services\NewsReadService;
 use Intranet\Modules\News\Services\NewsService;
+use Intranet\Modules\News\Services\NewsEngagementService;
 use Intranet\Modules\News\Services\NewsSlugger;
 use Intranet\Modules\Ticket\Controllers\TicketAdminController;
 use Intranet\Modules\Ticket\Controllers\TicketAnalyticsController;
@@ -95,6 +106,17 @@ use Intranet\Modules\Survey\Controllers\SurveyAdminController;
 use Intranet\Modules\Survey\Policies\SurveyPolicy;
 use Intranet\Modules\Survey\Repositories\SurveyRepository;
 use Intranet\Modules\Survey\Services\SurveyService;
+use Intranet\Modules\Mail\Controllers\MailAdminController;
+use Intranet\Modules\Newsletter\Controllers\NewsletterAdminController;
+use Intranet\Modules\Newsletter\Repositories\NewsletterRepository;
+use Intranet\Modules\Newsletter\Services\NewsletterRenderer;
+use Intranet\Modules\Newsletter\Services\NewsletterService;
+use Intranet\Modules\Gallery\Controllers\GalleryController;
+use Intranet\Modules\Gallery\Controllers\GalleryAdminController;
+use Intranet\Modules\Gallery\Controllers\GalleryFileController;
+use Intranet\Modules\Gallery\Repositories\GalleryRepository;
+use Intranet\Modules\Gallery\Services\GalleryService;
+use Intranet\Modules\Gallery\Services\GalleryStorage;
 
 final class AppFactory
 {
@@ -134,6 +156,11 @@ final class AppFactory
         $authentication = new AuthenticationManager([new LocalAuthenticationProvider($users, $rateLimiter)]);
         $audit = new AuditLogger($connection);
 
+        $mailConfiguration = MailConfiguration::fromConfig($config);
+        $smtpTransport = new SmtpTransport($mailConfiguration);
+        $mailTemplates = new MessageTemplateRepository($connection);
+        $mailQueue = new MailQueueRepository($connection);
+
         $authController = new AuthController($authentication, $sessionAuth, $auth, new Validator(), $views, $urls, $audit, $users);
         $localeController = new LocaleController($translator, $urls);
         $authRequired = new AuthenticationMiddleware($auth, $urls);
@@ -150,7 +177,7 @@ final class AppFactory
         $newsPolicy = new NewsPolicy($auth, $authorizer);
         $uploadPath = (string) $config->get('upload.path', 'storage/private/uploads');
         if (!preg_match('/^(?:[A-Za-z]:[\\\\\/]|\/)/', $uploadPath)) { $uploadPath = $baseDir . '/' . $uploadPath; }
-        $newsFileStorage = new NewsFileStorage($uploadPath, (int) $config->get('upload.max_bytes', 10_485_760), (string) $config->get('app.env', 'production'), $newsFileRepository);
+        $newsFileStorage = new NewsFileStorage($uploadPath, (int) $config->get('upload.max_bytes', 10_485_760), (string) $config->get('app.env', 'production'), $newsFileRepository,$connection);
         $newsContentSanitizer = new NewsContentSanitizer($baseDir . '/storage/cache/htmlpurifier');
         $newsService = new NewsService(
             $connection, $newsRepository, $newsAudienceRepository, $newsPolicy,
@@ -161,10 +188,13 @@ final class AppFactory
             $newsFileRepository, $newsFileStorage, new NewsInputFactory((string) $config->get('app.timezone', 'Europe/Budapest')),
             $newsService, $newsContentSanitizer, $newsPolicy, $surveyRepository, $authorizer, $auth, $views, $urls, (string) $config->get('app.timezone', 'Europe/Budapest'),
         );
+        $newsEngagementRepository = new NewsEngagementRepository($connection);
         $newsFeedController = new NewsFeedController(
             $newsRepository, $newsCategoryRepository, $newsFileRepository, $newsReadRepository,
-            new NewsReadService($newsRepository, $newsReadRepository, $auth), $newsContentSanitizer, $eventRepository, $surveyRepository, $authorizer, $auth, $views, $urls,
+            new NewsReadService($newsRepository, $newsReadRepository, $auth), $newsContentSanitizer, $eventRepository, $surveyRepository,$newsEngagementRepository, $authorizer, $auth, $views, $urls,
         );
+        $newsEngagementController = new NewsEngagementController(new NewsEngagementService($newsRepository,$newsEngagementRepository,$authorizer,$auth,$audit),$urls,$views);
+        $engagementAdminController = new EngagementAdminController($connection,$newsEngagementRepository,$authorizer,$auth,$audit,$views,$urls);
         $newsCategoryController = new NewsCategoryController(
             $newsCategoryRepository, new NewsCategoryService($newsCategoryRepository, $authorizer, $auth, $audit),
             $authorizer, $views, $urls,
@@ -219,6 +249,22 @@ final class AppFactory
         $surveyService = new SurveyService($connection,$surveyRepository,$surveyPolicy,$auth,$audit,$config->requireString('app.key'));
         $surveyController = new SurveyController($surveyRepository,$surveyService,$auth,$views,$urls);
         $surveyAdminController = new SurveyAdminController($surveyRepository,$surveyService,$surveyPolicy,$newsLookupRepository,$auth,$views,$urls);
+        $mailAdminController = new MailAdminController(
+            $connection,$mailConfiguration,new MailHealthService($connection,$mailConfiguration,$smtpTransport),$mailTemplates,
+            new TemplateRenderer(),$mailQueue,$newsContentSanitizer,$authorizer,$auth,$audit,$views,$urls,
+        );
+        $newsletterRepository = new NewsletterRepository($connection);
+        $newsletterService = new NewsletterService(
+            $connection,$newsletterRepository,$newsRepository,new AudienceResolver($connection),new NewsletterRenderer(),$mailQueue,
+            $newsContentSanitizer,$authorizer,$auth,$audit,(string)$config->get('app.url',''),$mailConfiguration->maxAttempts,
+        );
+        $newsletterAdminController = new NewsletterAdminController($newsletterRepository,$newsletterService,$newsRepository,$newsLookupRepository,$authorizer,$views,$urls);
+        $galleryRepository = new GalleryRepository($connection);
+        $galleryStorage = new GalleryStorage($uploadPath,(int)$config->get('upload.max_bytes',10_485_760),(string)$config->get('app.env','production'),$galleryRepository);
+        $galleryService = new GalleryService($connection,$galleryRepository,$authorizer,$auth,$audit,(string)$config->get('app.timezone','Europe/Budapest'));
+        $galleryController = new GalleryController($galleryRepository,$authorizer,$auth,$views);
+        $galleryAdminController = new GalleryAdminController($galleryRepository,$galleryService,$galleryStorage,$newsLookupRepository,$authorizer,$auth,$views,$urls);
+        $galleryFileController = new GalleryFileController($galleryRepository,$galleryStorage,$authorizer,$auth);
 
         $router = new Router();
         $router->add('GET', '/login', [$authController, 'showLogin']);
@@ -233,6 +279,9 @@ final class AppFactory
         $router->add('GET', '/portal', [$newsFeedController, 'index'], [$authRequired]);
         $router->add('GET', '/news/{id:\\d+}', [$newsFeedController, 'show'], [$authRequired]);
         $router->add('POST', '/news/{id:\\d+}/acknowledge', [$newsFeedController, 'acknowledge'], [$authRequired]);
+        $router->add('POST', '/news/{id:\\d+}/comments', [$newsEngagementController, 'comment'], [$authRequired]);
+        $router->add('POST', '/news/{id:\\d+}/reaction', [$newsEngagementController, 'react'], [$authRequired]);
+        $router->add('POST', '/news/comments/moderate', [$newsEngagementController, 'moderate'], [$authRequired]);
         $router->add('GET', '/news-files/{id:\\d+}', [$newsFileController, 'download'], [$authRequired]);
         $router->add('GET', '/admin/news', [$newsAdminController, 'index'], [$authRequired]);
         $router->add('GET', '/surveys', [$surveyController, 'index'], [$authRequired]);
@@ -247,11 +296,42 @@ final class AppFactory
         $router->add('POST', '/admin/surveys/{id:\\d+}/{action:open|closed|archived|duplicate}', [$surveyAdminController, 'action'], [$authRequired]);
         $router->add('GET', '/admin/surveys/{id:\\d+}/report', [$surveyAdminController, 'report'], [$authRequired]);
         $router->add('GET', '/admin/surveys/{id:\\d+}/export', [$surveyAdminController, 'export'], [$authRequired]);
+        $router->add('GET', '/admin/system/mail', [$mailAdminController, 'index'], [$authRequired]);
+        $router->add('POST', '/admin/system/mail/test-connection', [$mailAdminController, 'testConnection'], [$authRequired]);
+        $router->add('POST', '/admin/system/mail/test-email', [$mailAdminController, 'testEmail'], [$authRequired]);
+        $router->add('POST', '/admin/system/mail/templates', [$mailAdminController, 'saveTemplate'], [$authRequired]);
+        $router->add('POST', '/admin/system/mail/flows', [$mailAdminController, 'saveFlow'], [$authRequired]);
+        $router->add('POST', '/admin/system/mail/preview', [$mailAdminController, 'preview'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters', [$newsletterAdminController, 'index'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters/create', [$newsletterAdminController, 'create'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters', [$newsletterAdminController, 'save'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters/{id:\\d+}/edit', [$newsletterAdminController, 'edit'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters/{id:\\d+}/send', [$newsletterAdminController, 'send'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters/{id:\\d+}/force-test', [$newsletterAdminController, 'forceTest'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters/{id:\\d+}/preview', [$newsletterAdminController, 'preview'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters/{id:\\d+}/preview-document', [$newsletterAdminController, 'previewDocument'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters/preview-live', [$newsletterAdminController, 'livePreview'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters/{id:\\d+}/schedule', [$newsletterAdminController, 'schedule'], [$authRequired]);
+        $router->add('POST', '/admin/newsletters/{id:\\d+}/duplicate', [$newsletterAdminController, 'duplicate'], [$authRequired]);
+        $router->add('GET', '/admin/newsletters/{id:\\d+}/runs/{run:\\d+}', [$newsletterAdminController, 'run'], [$authRequired]);
+        $router->add('GET', '/galleries', [$galleryController, 'index'], [$authRequired]);
+        $router->add('GET', '/galleries/{id:\\d+}', [$galleryController, 'show'], [$authRequired]);
+        $router->add('GET', '/gallery-files/{id:\\d+}', [$galleryFileController, 'show'], [$authRequired]);
+        $router->add('GET', '/admin/galleries', [$galleryAdminController, 'index'], [$authRequired]);
+        $router->add('GET', '/admin/galleries/create', [$galleryAdminController, 'create'], [$authRequired]);
+        $router->add('POST', '/admin/galleries', [$galleryAdminController, 'save'], [$authRequired]);
+        $router->add('GET', '/admin/galleries/{id:\\d+}/edit', [$galleryAdminController, 'edit'], [$authRequired]);
+        $router->add('POST', '/admin/galleries/{id:\\d+}/images', [$galleryAdminController, 'image'], [$authRequired]);
+        $router->add('POST', '/admin/galleries/{id:\\d+}/archive', [$galleryAdminController, 'archive'], [$authRequired]);
         $router->add('GET', '/admin/news/create', [$newsAdminController, 'create'], [$authRequired]);
         $router->add('POST', '/admin/news', [$newsAdminController, 'store'], [$authRequired]);
         $router->add('GET', '/admin/news/categories', [$newsCategoryController, 'index'], [$authRequired]);
         $router->add('POST', '/admin/news/categories', [$newsCategoryController, 'store'], [$authRequired]);
         $router->add('POST', '/admin/news/categories/{id:\\d+}', [$newsCategoryController, 'update'], [$authRequired]);
+        $router->add('GET', '/admin/news/reactions', [$engagementAdminController, 'reactions'], [$authRequired]);
+        $router->add('POST', '/admin/news/reactions', [$engagementAdminController, 'saveReaction'], [$authRequired]);
+        $router->add('GET', '/admin/system/media', [$engagementAdminController, 'media'], [$authRequired]);
+        $router->add('POST', '/admin/system/media', [$engagementAdminController, 'saveMedia'], [$authRequired]);
         $router->add('GET', '/admin/news/{id:\\d+}/edit', [$newsAdminController, 'edit'], [$authRequired]);
         $router->add('POST', '/admin/news/{id:\\d+}', [$newsAdminController, 'update'], [$authRequired]);
         $router->add('GET', '/admin/news/{id:\\d+}/preview', [$newsAdminController, 'preview'], [$authRequired]);

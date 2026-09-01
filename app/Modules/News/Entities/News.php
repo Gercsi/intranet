@@ -25,6 +25,8 @@ final class News
             $row['rejection_reason'] === null ? null : (string) $row['rejection_reason'],
             (bool) ($row['is_public'] ?? false),
             (bool) ($row['show_author_public'] ?? true),
+            (bool) ($row['comments_enabled'] ?? false),
+            (bool) ($row['reactions_enabled'] ?? false),
         );
     }
 
@@ -56,6 +58,8 @@ final class News
         public readonly ?string $rejectionReason = null,
         public readonly bool $public = false,
         public readonly bool $showAuthorPublic = true,
+        public readonly bool $commentsEnabled = false,
+        public readonly bool $reactionsEnabled = false,
     ) {
     }
 

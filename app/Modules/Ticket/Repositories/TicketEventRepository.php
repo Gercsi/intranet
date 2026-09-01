@@ -13,12 +13,15 @@ final class TicketEventRepository
     }
 
     /** @param array<string,mixed> $payload */
-    public function outbox(string $eventType,int $ticketId,array $payload=[]): void
+    public function outbox(string $eventType,int $ticketId,array $payload=[],?string $correlationId=null): void
     {
+        $eventId=$this->uuid();$correlationId??=$eventId;
         $q=$this->connection->pdo()->prepare('INSERT INTO outbox_events(event_id,event_type,aggregate_type,aggregate_id,payload,occurred_at,available_at) VALUES (:event_id,:event_type,\'ticket\',:aggregate_id,:payload,UTC_TIMESTAMP(6),UTC_TIMESTAMP(6))');
-        $q->execute(['event_id'=>$this->uuid(),'event_type'=>$eventType,'aggregate_id'=>(string)$ticketId,'payload'=>json_encode($payload+['ticket_id'=>$ticketId],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
+        $q->execute(['event_id'=>$eventId,'event_type'=>$eventType,'aggregate_id'=>(string)$ticketId,'payload'=>json_encode($payload+['ticket_id'=>$ticketId,'correlation_id'=>$correlationId],JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]);
         $this->inAppNotification($eventType,$ticketId,$payload);
     }
+
+    public function correlationId(): string { return $this->uuid(); }
 
     /** @param array<string,mixed> $payload */
     private function inAppNotification(string $eventType,int $ticketId,array $payload): void

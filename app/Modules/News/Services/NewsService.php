@@ -190,7 +190,7 @@ final class NewsService
         return new NewsInput($input->categoryId, $input->ownerOrganizationalUnitId, $input->title, $input->summary,
             $this->sanitizer->sanitize($input->body), $input->locale, $input->featured, $input->requiresAcknowledgement,
             $input->publishAt, $input->expiresAt, $input->audience, $input->translationGroupId,
-            $input->public, $input->showAuthorPublic);
+            $input->public, $input->showAuthorPublic,$input->commentsEnabled,$input->reactionsEnabled);
     }
 
     private function isFuture(?string $date): bool
@@ -201,6 +201,7 @@ final class NewsService
     private function assertPublicAccess(NewsInput $input): void
     {
         if (!$input->public) { return; }
+        if ($input->commentsEnabled || $input->reactionsEnabled) { throw new RuntimeException('Public news cannot enable comments or reactions.'); }
         if (!$this->policy->canPublishPublic($input->ownerOrganizationalUnitId)) {
             throw new NewsAccessDenied('news.publish_public denied');
         }

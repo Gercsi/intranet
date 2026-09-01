@@ -14,6 +14,7 @@ use Intranet\Modules\News\Repositories\NewsCategoryRepository;
 use Intranet\Modules\News\Repositories\NewsFileRepository;
 use Intranet\Modules\News\Repositories\NewsReadRepository;
 use Intranet\Modules\News\Repositories\NewsRepository;
+use Intranet\Modules\News\Repositories\NewsEngagementRepository;
 use Intranet\Modules\News\Services\NewsReadService;
 use Intranet\Modules\News\Services\NewsContentSanitizer;
 use Intranet\Modules\Event\Repositories\EventRepository;
@@ -30,6 +31,7 @@ final class NewsFeedController
         private readonly NewsContentSanitizer $sanitizer,
         private readonly EventRepository $events,
         private readonly SurveyRepository $surveys,
+        private readonly NewsEngagementRepository $engagement,
         private readonly Authorizer $authorizer,
         private readonly AuthContext $auth,
         private readonly ViewRenderer $views,
@@ -62,6 +64,8 @@ final class NewsFeedController
             'acknowledged' => $this->reads->hasAcknowledged($id, (int) $this->auth->id()),
             'acknowledgedNow' => (bool) $request->input('acknowledged'),
             'linkedSurveys' => $this->surveys->linkedForNews($id,(int)$this->auth->id()),
+            'comments'=>$this->engagement->comments($id),'reactionCounts'=>$this->engagement->reactionCounts($id),
+            'currentReaction'=>$this->engagement->currentReaction($id,(int)$this->auth->id()),
         ]));
     }
 

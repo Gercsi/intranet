@@ -19,8 +19,8 @@ final class NewsRepository
     public function create(NewsInput $input, int $authorUserId, string $slug): int
     {
         $query = $this->connection->pdo()->prepare(
-            "INSERT INTO news (category_id, owner_organizational_unit_id, author_user_id, slug, locale, title, summary, body, status, approval_status, is_featured, is_company_wide, is_public, show_author_public, requires_acknowledgement, publish_at, expires_at, translation_group_id, created_at, updated_at) "
-            . "VALUES (:category, :owner_org, :author, :slug, :locale, :title, :summary, :body, 'draft', 'not_submitted', :featured, :company_wide, :public, :show_author_public, :ack, :publish_at, :expires_at, :translation_group, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
+            "INSERT INTO news (category_id, owner_organizational_unit_id, author_user_id, slug, locale, title, summary, body, status, approval_status, is_featured, is_company_wide, is_public, show_author_public, requires_acknowledgement, comments_enabled, reactions_enabled, publish_at, expires_at, translation_group_id, created_at, updated_at) "
+            . "VALUES (:category, :owner_org, :author, :slug, :locale, :title, :summary, :body, 'draft', 'not_submitted', :featured, :company_wide, :public, :show_author_public, :ack, :comments, :reactions, :publish_at, :expires_at, :translation_group, UTC_TIMESTAMP(6), UTC_TIMESTAMP(6))",
         );
         $query->execute($this->inputParameters($input) + ['author' => $authorUserId, 'slug' => $slug]);
         return (int) $this->connection->pdo()->lastInsertId();
@@ -31,7 +31,7 @@ final class NewsRepository
         $query = $this->connection->pdo()->prepare(
             'UPDATE news SET category_id = :category, owner_organizational_unit_id = :owner_org, locale = :locale, title = :title, '
             . 'summary = :summary, body = :body, is_featured = :featured, is_company_wide = :company_wide, is_public = :public, show_author_public = :show_author_public, '
-            . 'requires_acknowledgement = :ack, publish_at = :publish_at, expires_at = :expires_at, '
+            . 'requires_acknowledgement = :ack, comments_enabled = :comments, reactions_enabled = :reactions, publish_at = :publish_at, expires_at = :expires_at, '
             . 'translation_group_id = :translation_group, version = version + 1, updated_at = UTC_TIMESTAMP(6) '
             . 'WHERE id = :id AND version = :version',
         );
@@ -104,6 +104,9 @@ final class NewsRepository
                 $sql .= " AND {$column} = :{$filter}";
                 $parameters[$filter] = $filters[$filter];
             }
+        }
+        if (!empty($filters['not_expired'])) {
+            $sql .= ' AND (n.expires_at IS NULL OR n.expires_at > UTC_TIMESTAMP(6))';
         }
         if (($filters['query'] ?? '') !== '') {
             $sql .= ' AND (n.title LIKE :search OR n.summary LIKE :search)';
@@ -202,6 +205,7 @@ final class NewsRepository
             'body' => $input->body, 'featured' => $input->featured ? 1 : 0,
             'company_wide' => $input->audience->companyWide ? 1 : 0, 'ack' => $input->requiresAcknowledgement ? 1 : 0,
             'public' => $input->public ? 1 : 0, 'show_author_public' => $input->showAuthorPublic ? 1 : 0,
+            'comments' => $input->commentsEnabled ? 1 : 0, 'reactions' => $input->reactionsEnabled ? 1 : 0,
             'publish_at' => $input->publishAt, 'expires_at' => $input->expiresAt, 'translation_group' => $input->translationGroupId,
         ];
     }

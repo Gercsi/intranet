@@ -50,14 +50,15 @@ final class TicketService
         $status=$this->idByCode('ticket_statuses',$assignee===null?'open':'assigned');
         $workflow=(int)($category['default_workflow_id']??$this->defaultWorkflow());
         return $this->connection->transaction(function()use($input,$actor,$auditContext,$validated,$route,$destination,$queue,$priority,$assignee,$status,$workflow):int{
+            $correlation=$this->events->correlationId();
             $publicId=$this->tickets->nextPublicId($destination);
             $id=$this->tickets->create(['public_id'=>$publicId,'title'=>trim($input->title),'description'=>trim($input->description),'creator'=>$actor,'requester'=>$input->requesterUserId,'requester_org'=>$input->requesterOrganizationalUnitId,'destination_org'=>$destination,'queue'=>$queue,'assignee'=>$assignee,'category'=>$input->categoryId,'subcategory'=>$input->subcategoryId,'priority'=>$priority,'status'=>$status,'workflow'=>$workflow,'template'=>$validated['template_id'],'visibility'=>$input->visibility,'due_at'=>null]);
             $this->fields->store($id,$validated['fields'],$validated['values']);
             $snapshot=$this->sla->createSnapshot($id,$destination,$input->categoryId,$priority,isset($route['sla_policy_id'])?(int)$route['sla_policy_id']:null);
             if($snapshot!==null){$this->tickets->updateFields($id,['due_at'=>$snapshot['resolution_due_at']]);}
             $this->tickets->history($id,$actor,'ticket_created',new:['public_id'=>$publicId,'queue_id'=>$queue,'assignee_user_id'=>$assignee]);
-            $this->events->outbox('ticket.created',$id,['public_id'=>$publicId,'requester_user_id'=>$input->requesterUserId,'queue_id'=>$queue]);
-            if($assignee!==null){$this->events->outbox('ticket.assigned',$id,['assignee_user_id'=>$assignee]);}
+            $this->events->outbox('ticket.created',$id,['public_id'=>$publicId,'requester_user_id'=>$input->requesterUserId,'queue_id'=>$queue,'actor_user_id'=>$actor],$correlation);
+            if($assignee!==null){$this->events->outbox('ticket.assigned',$id,['assignee_user_id'=>$assignee,'actor_user_id'=>$actor],$correlation);}
             $this->audit->record('ticket.created',$actor,'ticket',(string)$id,newValues:['public_id'=>$publicId,'visibility'=>$input->visibility,'destination_org'=>$destination],metadata:$auditContext);
             return$id;
         });
@@ -72,7 +73,7 @@ final class TicketService
         return$this->connection->transaction(function()use($ticket,$actor,$body,$internal,$auditContext):int{
             $id=$this->tickets->addComment($ticket->id,$actor,$internal?'internal':'public',$body);
             if(!$internal&&$actor!==$ticket->requesterUserId){$this->sla->firstResponse($ticket->id);}
-            $event=$internal?'ticket.internal_note_added':'ticket.public_comment_added';$this->events->outbox($event,$ticket->id,['comment_id'=>$id,'actor_user_id'=>$actor]);
+            $event=$internal?'ticket.internal_note_added':'ticket.public_comment_added';$this->events->outbox($event,$ticket->id,['comment_id'=>$id,'actor_user_id'=>$actor,'comment'=>$internal?'':$body]);
             $this->audit->record($event,$actor,'ticket',(string)$ticket->id,newValues:['comment_id'=>$id],metadata:$auditContext);
             return$id;
         });
@@ -109,6 +110,7 @@ final class TicketService
         $comment=trim((string)$comment);if((bool)$transition['requires_comment']&&$comment===''){throw new TicketValidationException(['comment'=>['Ehhez a státuszváltáshoz komment szükséges.']]);}
         $reason=null;if((string)$transition['to_code']==='waiting'){$reason=$this->waitingReason($waitingReasonId);if($reason===null){throw new TicketValidationException(['waiting_reason_id'=>['Várakozási ok szükséges.']]);}}
         $this->connection->transaction(function()use($ticket,$actor,$transition,$toStatusId,$reason,$comment,$auditContext):void{
+            $correlation=$this->events->correlationId();
             $to=(string)$transition['to_code'];$fields=['status_id'=>$toStatusId,'waiting_reason_id'=>$to==='waiting'?(int)$reason['id']:null];
             if($to==='resolved'){$fields['resolved_at']=gmdate('Y-m-d H:i:s');}
             if($to==='closed'){$fields['closed_at']=gmdate('Y-m-d H:i:s');}
@@ -117,7 +119,7 @@ final class TicketService
             if($ticket->statusCode==='waiting'&&$to!=='waiting'){$this->sla->resume($ticket->id);}if($to==='waiting'){$this->sla->pause($ticket->id,$reason);}if($to==='resolved'){$this->sla->resolved($ticket->id);}
             $this->tickets->history($ticket->id,$actor,$to==='in_progress'&&in_array($ticket->statusCode,['resolved','closed'],true)?'ticket_reopened':'status_changed','status',['id'=>$ticket->statusId,'code'=>$ticket->statusCode,'name'=>$ticket->statusName],['id'=>$toStatusId,'code'=>$to,'name'=>$transition['to_name'],'waiting_reason_id'=>$reason['id']??null]);
             if($comment!==''){$this->tickets->addComment($ticket->id,$actor,'public',$comment);}
-            $event=match($to){'waiting'=>'ticket.waiting','resolved'=>'ticket.resolved','closed'=>'ticket.closed','in_progress'=>in_array($ticket->statusCode,['resolved','closed'],true)?'ticket.reopened':'ticket.status_changed',default=>'ticket.status_changed'};$this->events->outbox($event,$ticket->id,['from'=>$ticket->statusCode,'to'=>$to]);
+            $event=match($to){'waiting'=>'ticket.status_changed','resolved'=>'ticket.resolved','closed'=>'ticket.closed','in_progress'=>in_array($ticket->statusCode,['resolved','closed'],true)?'ticket.reopened':'ticket.status_changed',default=>'ticket.status_changed'};$this->events->outbox($event,$ticket->id,['from'=>$ticket->statusCode,'to'=>$to,'comment'=>$comment,'actor_user_id'=>$actor],$correlation);
             $this->audit->record('ticket.status_changed',$actor,'ticket',(string)$ticket->id,oldValues:['status'=>$ticket->statusCode],newValues:['status'=>$to,'waiting_reason_id'=>$reason['id']??null],metadata:$auditContext);
         });
     }

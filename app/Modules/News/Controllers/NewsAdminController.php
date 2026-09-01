@@ -72,6 +72,7 @@ final class NewsAdminController
     {
         try {
             $input = $this->inputs->fromRequest($request);
+            if($input->public&&$this->ids($request->input('survey_ids',[]))!==[]){throw new \RuntimeException('Nyilvános hírhez nem kapcsolható kérdőív, quiz, poll vagy pulse.');}
             $id = $this->service->create($input, $this->auditContext($request));
             if($this->authorizer->canAny('survey.link_news')){$this->surveys->linkNews($id,$this->ids($request->input('survey_ids',[])));}
             $this->storeUploads($request, $id);
@@ -99,6 +100,7 @@ final class NewsAdminController
         if ($news === null) { return $this->notFound(); }
         try {
             $input = $this->inputs->fromRequest($request);
+            if($input->public&&$this->ids($request->input('survey_ids',[]))!==[]){throw new \RuntimeException('Nyilvános hírhez nem kapcsolható kérdőív, quiz, poll vagy pulse.');}
             $version = (int) $request->input('version', 0);
             $this->service->update($news->id, $input, $version, $this->auditContext($request));
             if($this->authorizer->canAny('survey.link_news')){$this->surveys->linkNews($news->id,$this->ids($request->input('survey_ids',[])));}
@@ -184,6 +186,9 @@ final class NewsAdminController
         foreach ($request->uploadedFiles('attachments') as $file) {
             if ($file->error !== UPLOAD_ERR_NO_FILE) { $this->fileStorage->storeAndAttach($file, $newsId, $this->requireUserId(), 'attachment', $public); }
         }
+        foreach ($request->uploadedFiles('video') as $file) {
+            if ($file->error !== UPLOAD_ERR_NO_FILE) { $this->fileStorage->storeAndAttach($file, $newsId, $this->requireUserId(), 'video', false); }
+        }
     }
 
     private function requireUserId(): int
@@ -202,12 +207,12 @@ final class NewsAdminController
     /** @return array<string, mixed> */
     private function auditContext(Request $request): array { return ['request_id' => $request->attribute('request_id'), 'ip' => $request->ipAddress()]; }
     /** @return array<string, mixed> */
-    private function emptyValues(): array { return ['locale' => 'hu', 'is_company_wide' => false, 'is_public'=>false, 'show_author_public'=>true, 'include_descendants' => true, 'organizational_unit_ids' => [], 'group_ids' => [], 'role_ids' => [], 'user_ids' => []]; }
+    private function emptyValues(): array { return ['locale' => 'hu', 'is_company_wide' => false, 'is_public'=>false, 'show_author_public'=>true, 'comments_enabled'=>false,'reactions_enabled'=>false,'include_descendants' => true, 'organizational_unit_ids' => [], 'group_ids' => [], 'role_ids' => [], 'user_ids' => []]; }
     /** @return array<string, mixed> */
     private function valuesFromNews(News $news): array
     {
         return ['category_id' => $news->categoryId, 'owner_organizational_unit_id' => $news->ownerOrganizationalUnitId, 'title' => $news->title, 'summary' => $news->summary,
-            'body' => $news->body, 'locale' => $news->locale, 'is_featured' => $news->featured, 'requires_acknowledgement' => $news->requiresAcknowledgement, 'is_public'=>$news->public, 'show_author_public'=>$news->showAuthorPublic,
+            'body' => $news->body, 'locale' => $news->locale, 'is_featured' => $news->featured, 'requires_acknowledgement' => $news->requiresAcknowledgement, 'is_public'=>$news->public, 'show_author_public'=>$news->showAuthorPublic,'comments_enabled'=>$news->commentsEnabled,'reactions_enabled'=>$news->reactionsEnabled,
             'publish_at' => $this->localDate($news->publishAt), 'expires_at' => $this->localDate($news->expiresAt), 'version' => $news->version];
     }
     private function localDate(?string $utc): string { if ($utc === null) { return ''; } return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(new DateTimeZone($this->applicationTimezone))->format('Y-m-d\TH:i'); }

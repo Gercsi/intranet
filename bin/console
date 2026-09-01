@@ -27,6 +27,18 @@ use Intranet\Modules\Ticket\Repositories\TicketRepository;
 use Intranet\Modules\Event\Repositories\EventAudienceRepository;
 use Intranet\Modules\Event\Repositories\EventNotificationRepository;
 use Intranet\Modules\Event\Services\EventMaintenanceService;
+use Intranet\Core\Mail\MailConfiguration;
+use Intranet\Core\Mail\MailDeliveryWorker;
+use Intranet\Core\Mail\MailQueueRepository;
+use Intranet\Core\Mail\MessageTemplateRepository;
+use Intranet\Core\Mail\OutboxMailProjector;
+use Intranet\Core\Mail\SmtpTransport;
+use Intranet\Core\Mail\TemplateRenderer;
+use Intranet\Core\Audience\AudienceResolver;
+use Intranet\Modules\Newsletter\Repositories\NewsletterRepository;
+use Intranet\Modules\Newsletter\Services\NewsletterRenderer;
+use Intranet\Modules\Newsletter\Services\NewsletterService;
+use Intranet\Modules\Gallery\Services\GalleryScheduler;
 
 $services = require dirname(__DIR__) . '/bootstrap/console.php';
 $runner = new MigrationRunner($services['connection'], $services['base_path'] . '/database/migrations');
@@ -104,8 +116,32 @@ try {
             ))->run();
             echo "Events published: {$result['published']}; reminders: {$result['reminders']}; occurrences completed: {$result['completed']}.\n";
             break;
+        case 'mail:process':
+            $mailConfig = MailConfiguration::fromConfig($services['config']);
+            $queue = new MailQueueRepository($services['connection']);
+            $consoleAuth = new AuthContext();
+            $consoleAuthorizer = new Authorizer($consoleAuth,new PermissionGrantRepository($services['connection']));
+            $newsletterRepository = new NewsletterRepository($services['connection']);
+            $newsletter = new NewsletterService(
+                $services['connection'],$newsletterRepository,new NewsRepository($services['connection']),new AudienceResolver($services['connection']),new NewsletterRenderer(),$queue,
+                new NewsContentSanitizer($services['base_path'].'/storage/cache/htmlpurifier'),$consoleAuthorizer,$consoleAuth,new AuditLogger($services['connection']),
+                (string)$services['config']->get('app.url',''),$mailConfig->maxAttempts,
+            );
+            $scheduled = $newsletter->processSchedules();
+            $galleries = (new GalleryScheduler($services['connection'],new AuditLogger($services['connection'])))->run();
+            $projected = (new OutboxMailProjector(
+                $services['connection'], new MessageTemplateRepository($services['connection']), new TemplateRenderer(), $queue,
+                (string) $services['config']->get('app.url', ''), $mailConfig->maxAttempts,
+            ))->run((int)($argv[2]??250));
+            $delivered = (new MailDeliveryWorker($services['connection'],$queue,new SmtpTransport($mailConfig)))->run($mailConfig->batchSize);
+            echo "Newsletter schedules: {$scheduled['processed']}; newsletter queued: {$scheduled['queued']}; galleries published: {$galleries}; mail events: {$projected['events']}; queued: {$projected['queued']}; projection failures: {$projected['failed']}; claimed: {$delivered['claimed']}; sent: {$delivered['sent']}; delivery failures: {$delivered['failed']}.\n";
+            break;
+        case 'gallery:process-schedule':
+            $count = (new GalleryScheduler($services['connection'],new AuditLogger($services['connection'])))->run();
+            echo "Published scheduled galleries: {$count}.\n";
+            break;
         default:
-            echo "Commands: migrate, migrate:status, migrate:down, assets:verify, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, ticket:monitor-sla, event:process-reminders\n";
+            echo "Commands: migrate, migrate:status, migrate:down, assets:verify, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, gallery:process-schedule, ticket:monitor-sla, event:process-reminders, mail:process [projection-limit]\n";
             break;
     }
 } catch (Throwable $exception) {

@@ -21,6 +21,8 @@ final class NewsInput
         public readonly ?string $translationGroupId = null,
         public readonly bool $public = false,
         public readonly bool $showAuthorPublic = true,
+        public readonly bool $commentsEnabled = false,
+        public readonly bool $reactionsEnabled = false,
     ) {
     }
 }

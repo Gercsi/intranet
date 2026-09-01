@@ -41,7 +41,7 @@ final class NewsFileController
         }
         $path = $this->storage->absolutePath($file);
         $name = str_replace(["\r", "\n", '"'], '', (string) $file['original_name']);
-        $disposition = ($file['purpose'] === 'featured' && str_starts_with((string) $file['mime_type'], 'image/')) ? 'inline' : 'attachment';
+        $disposition = (in_array($file['purpose'],['featured','video'],true) && (str_starts_with((string) $file['mime_type'], 'image/')||str_starts_with((string)$file['mime_type'],'video/'))) ? 'inline' : 'attachment';
         return (new Response(file_get_contents($path) ?: '', 200, [
             'Content-Type' => (string) $file['mime_type'],
             'Content-Length' => (string) filesize($path),

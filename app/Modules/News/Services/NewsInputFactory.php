@@ -61,6 +61,8 @@ final class NewsInputFactory
             $publishAt, $expiresAt, $audience, $translationGroup === '' ? null : $translationGroup,
             (bool) $request->input('is_public', false),
             (bool) $request->input('show_author_public', false),
+            (bool) $request->input('comments_enabled', false),
+            (bool) $request->input('reactions_enabled', false),
         );
     }
 

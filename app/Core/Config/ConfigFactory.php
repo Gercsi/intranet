@@ -57,6 +57,19 @@ final class ConfigFactory
                 'max_bytes' => (int) $env('UPLOAD_MAX_BYTES', 10_485_760),
                 'path' => (string) $env('UPLOAD_PATH', 'storage/private/uploads'),
             ],
+            'mail' => [
+                'transport' => (string) $env('MAIL_TRANSPORT', ''),
+                'host' => (string) $env('SMTP_HOST', ''),
+                'port' => (int) $env('SMTP_PORT', 587),
+                'username' => (string) $env('SMTP_USERNAME', ''),
+                'password' => (string) $env('SMTP_PASSWORD', ''),
+                'encryption' => strtolower((string) $env('SMTP_ENCRYPTION', 'tls')),
+                'from_address' => (string) $env('MAIL_FROM_ADDRESS', ''),
+                'from_name' => (string) $env('MAIL_FROM_NAME', 'Intranet'),
+                'timeout' => (int) $env('SMTP_TIMEOUT_SECONDS', 15),
+                'batch_size' => (int) $env('MAIL_BATCH_SIZE', 25),
+                'max_attempts' => (int) $env('MAIL_MAX_ATTEMPTS', 5),
+            ],
         ]);
     }
 }

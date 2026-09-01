@@ -1,0 +1,41 @@
+body {
+    margin: 0;
+    background: #dfe5ea;
+    color: #132b3d;
+}
+
+.newsletter-preview-page {
+    min-height: 100vh;
+}
+
+.newsletter-preview-stage {
+    padding: 24px;
+    overflow: auto;
+}
+
+.newsletter-preview-frame {
+    display: block;
+    width: 100%;
+    height: calc(100vh - 112px);
+    min-height: 620px;
+    margin: 0 auto;
+    border: 1px solid #aeb8c2;
+    background: #fff;
+    box-shadow: 0 12px 35px rgba(19, 43, 61, .15);
+}
+
+.newsletter-preview-frame.is-mobile {
+    width: min(390px, 100%);
+    border-radius: 18px;
+}
+
+@media (max-width: 575.98px) {
+    .newsletter-preview-stage {
+        padding: 10px;
+    }
+
+    .newsletter-preview-frame {
+        height: calc(100vh - 146px);
+        min-height: 540px;
+    }
+}

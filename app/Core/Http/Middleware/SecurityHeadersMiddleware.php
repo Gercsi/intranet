@@ -13,7 +13,20 @@ final class SecurityHeadersMiddleware implements MiddlewareInterface
 {
     public function process(Request $request, RequestHandlerInterface $handler): Response
     {
-        return $handler->handle($request)
+        $response = $handler->handle($request);
+        $isNewsletterPreview = preg_match('#^/admin/newsletters/(?:\d+/preview-document|preview-live)$#', $request->path()) === 1;
+
+        if ($isNewsletterPreview) {
+            return $response
+                ->withHeader('X-Content-Type-Options', 'nosniff')
+                ->withHeader('X-Frame-Options', 'SAMEORIGIN')
+                ->withHeader('Referrer-Policy', 'no-referrer')
+                ->withHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+                ->withHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data: https:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+                ->withHeader('Cache-Control', 'no-store');
+        }
+
+        return $response
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('X-Frame-Options', 'DENY')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
