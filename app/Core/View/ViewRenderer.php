@@ -11,6 +11,8 @@ use Intranet\Core\I18n\Translator;
 use Intranet\Core\I18n\DateTimeFormatter;
 use Intranet\Core\Security\CsrfTokenManager;
 use Intranet\Core\Security\Escaper;
+use Intranet\Core\Theme\ThemeCatalog;
+use Intranet\Core\Theme\ThemeService;
 use RuntimeException;
 
 final class ViewRenderer
@@ -24,6 +26,7 @@ final class ViewRenderer
         private readonly AuthContext $auth,
         private readonly ?Authorizer $authorizer = null,
         private readonly ?DateTimeFormatter $dateTimeFormatter = null,
+        private readonly ?ThemeService $themeService = null,
     ) {
     }
 
@@ -44,6 +47,8 @@ final class ViewRenderer
         $timeOnly = fn (?string $value): string => $formatter->time($value);
         $dateTimeInput = fn (?string $value): string => $formatter->input($value);
         $locale = $this->translator->locale();
+        $uiTheme = $this->themeService?->active() ?? ThemeCatalog::DEFAULT;
+        $uiThemeDefinition = ThemeCatalog::all()[$uiTheme] ?? ThemeCatalog::all()[ThemeCatalog::DEFAULT];
         extract($data, EXTR_SKIP);
 
         ob_start();

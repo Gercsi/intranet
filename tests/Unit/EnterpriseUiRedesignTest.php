@@ -35,7 +35,7 @@ final class EnterpriseUiRedesignTest extends TestCase
 
         self::assertIsString($entry);
         self::assertIsString($tokens);
-        self::assertStringContainsString('@import url("tokens.css?v=20260821-ace2")', $entry);
+        self::assertStringContainsString('@import url("tokens.css?v=20260903-themes")', $entry);
         self::assertStringContainsString('--color-primary:', $tokens);
         self::assertStringContainsString('--color-admin-nav-text:', $tokens);
         self::assertStringContainsString('--color-admin-nav-muted:', $tokens);

@@ -78,6 +78,26 @@
 @media (max-width: 575.98px) {
     .ticket-message { max-width: 92%; }
 }
+.training-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.training-card { display: flex; min-width: 0; padding: 1.2rem; flex-direction: column; gap: .8rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.training-card h2 { margin: 0; font-size: 1.15rem; }
+.training-card-meta { display: flex; flex-wrap: wrap; gap: .45rem; color: var(--color-text-muted); font-size: .82rem; }
+.training-card .progress { height: .45rem; }
+.training-module-list { display: grid; gap: 1rem; }
+.training-module { padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.training-lesson-links { display: grid; gap: .45rem; margin-top: .75rem; }
+.training-lesson-link { display: flex; padding: .7rem .8rem; align-items: center; justify-content: space-between; gap: 1rem; color: var(--color-text); background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-sm); text-decoration: none; }
+.training-lesson-link:hover { border-color: var(--color-primary); color: var(--color-primary); }
+.learning-player { display: grid; grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr); gap: 1.25rem; }
+.learning-player-nav { padding: 1rem; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.learning-player-content { min-width: 0; padding: clamp(1rem, 3vw, 2rem); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.training-content-block { margin-bottom: 1.25rem; overflow-wrap: anywhere; }
+.training-content-block img, .training-content-block video { width: 100%; max-height: 36rem; object-fit: contain; }
+.training-exam-options { display: grid; gap: .55rem; }
+.training-exam-option { padding: .7rem; background: var(--color-surface-subtle); border: 1px solid var(--color-border); border-radius: var(--radius-sm); }
+.training-result-summary { max-width: 42rem; }
+@media (max-width: 991.98px) { .training-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 767.98px) { .training-card-grid, .learning-player { grid-template-columns: 1fr; }.learning-player-nav { position: static; }.training-lesson-link { align-items: flex-start; flex-direction: column; } }
 .event-meta { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: .5rem 1rem; }
 .event-meta dt { color: var(--color-text-muted); font-weight: 600; }
 .event-meta dd { margin: 0; }
@@ -87,3 +107,74 @@
 .calendar-empty { background: var(--color-surface-muted); }
 .calendar-event { display: block; margin-bottom: .3rem; padding: .25rem; color: var(--color-primary); background: var(--color-primary-soft); border-left: 2px solid var(--color-primary); border-radius: 2px; font-size: .72rem; line-height: 1.25; text-decoration: none; overflow-wrap: anywhere; }
 .notification-list { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
+.booking-resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+    gap: 1rem;
+}
+
+.booking-resource-card {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+    flex-direction: column;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+}
+
+.booking-resource-card > img {
+    width: 100%;
+    aspect-ratio: 16 / 8;
+    object-fit: cover;
+}
+
+.booking-resource-card-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: .65rem;
+    padding: 1.15rem;
+}
+
+.booking-resource-card h3 { font-size: 1.15rem; margin: 0; }
+.booking-resource-card p { color: var(--color-text-muted); }
+.booking-meta { display: flex; flex-wrap: wrap; gap: .4rem 1rem; color: var(--color-text-muted); font-size: .875rem; }
+
+.booking-flow-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+    gap: 1.25rem;
+    align-items: start;
+}
+
+.booking-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: .65rem; }
+.booking-slot { cursor: pointer; min-width: 0; }
+.booking-slot input { position: absolute; opacity: 0; pointer-events: none; }
+.booking-slot span { display: flex; flex-direction: column; padding: .75rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.booking-slot input:checked + span { border-color: var(--color-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-primary) 20%, transparent); }
+.booking-slot input:focus-visible + span { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.booking-slot small { color: var(--color-text-muted); }
+
+.booking-list { display: grid; gap: .65rem; }
+.booking-list-item { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.booking-list-item > div { min-width: 0; }
+.booking-list-item .badge { margin-right: .5rem; }
+.booking-status-pending { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
+.booking-status-confirmed, .booking-status-completed { background: var(--bs-success-bg-subtle); color: var(--bs-success-text-emphasis); }
+.booking-status-rejected, .booking-status-cancelled { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+
+.booking-agenda { display: grid; gap: .75rem; }
+.booking-calendar-item { min-width: 0; padding: .75rem; border-left: .25rem solid var(--color-primary); border-radius: var(--radius-sm); background: var(--color-surface-muted); }
+
+@media (max-width: 767.98px) {
+    .booking-flow-grid { grid-template-columns: minmax(0, 1fr); }
+    .booking-list-item { align-items: stretch; flex-direction: column; }
+    .booking-list-item form, .booking-list-item button { width: 100%; }
+    .booking-slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 389.98px) {
+    .booking-slot-grid { grid-template-columns: minmax(0, 1fr); }
+}

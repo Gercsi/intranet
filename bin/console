@@ -39,6 +39,11 @@ use Intranet\Modules\Newsletter\Repositories\NewsletterRepository;
 use Intranet\Modules\Newsletter\Services\NewsletterRenderer;
 use Intranet\Modules\Newsletter\Services\NewsletterService;
 use Intranet\Modules\Gallery\Services\GalleryScheduler;
+use Intranet\Modules\Training\Services\TrainingMaintenanceService;
+use Intranet\Modules\Training\Services\TrainingNotificationService;
+use Intranet\Modules\Booking\Services\BookingMaintenanceService;
+use Intranet\Modules\Booking\Services\BookingNotificationService;
+use Intranet\Core\Http\UrlGenerator;
 
 $services = require dirname(__DIR__) . '/bootstrap/console.php';
 $runner = new MigrationRunner($services['connection'], $services['base_path'] . '/database/migrations');
@@ -140,8 +145,20 @@ try {
             $count = (new GalleryScheduler($services['connection'],new AuditLogger($services['connection'])))->run();
             echo "Published scheduled galleries: {$count}.\n";
             break;
+        case 'training:process-maintenance':
+            $mailConfig = MailConfiguration::fromConfig($services['config']);
+            $notifications = new TrainingNotificationService($services['connection'],new MailQueueRepository($services['connection']),new UrlGenerator((string)$services['config']->get('app.base_path','')),$mailConfig->maxAttempts);
+            $result = (new TrainingMaintenanceService($services['connection'],$notifications,new AuditLogger($services['connection'])))->run();
+            echo "Training expired: {$result['expired']}; overdue: {$result['overdue']}; reminders: {$result['reminders']}; recertifications: {$result['recertifications']}.\n";
+            break;
+        case 'booking:process-maintenance':
+            $mailConfig = MailConfiguration::fromConfig($services['config']);
+            $notifications = new BookingNotificationService($services['connection'], new MailQueueRepository($services['connection']), new UrlGenerator((string) $services['config']->get('app.base_path', '')), $mailConfig->maxAttempts);
+            $result = (new BookingMaintenanceService($services['connection'], $notifications, new AuditLogger($services['connection'])))->run();
+            echo "Booking completed: {$result['completed']}; reminders: {$result['reminders']}; expired waitlist offers: {$result['waitlist_expired']}.\n";
+            break;
         default:
-            echo "Commands: migrate, migrate:status, migrate:down, assets:verify, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, gallery:process-schedule, ticket:monitor-sla, event:process-reminders, mail:process [projection-limit]\n";
+            echo "Commands: migrate, migrate:status, migrate:down, assets:verify, seed:admin, seed:demo [--reset], rbac:assign-role, news:process-schedule, gallery:process-schedule, ticket:monitor-sla, event:process-reminders, training:process-maintenance, booking:process-maintenance, mail:process [projection-limit]\n";
             break;
     }
 } catch (Throwable $exception) {

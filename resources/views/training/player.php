@@ -1,0 +1,17 @@
+<?php $done=array_map('intval',array_column(array_filter($progress,fn($p)=>$p['status']==='completed'),'lesson_id')); ?>
+<div class="learning-player">
+<aside class="learning-player-nav"><div class="p-3 border-bottom"><a href="<?= $e($url('/training/'.$enrollment['id'])) ?>">← Course</a><strong class="d-block mt-2"><?= $e($enrollment['course_title']) ?></strong><small><?= (float)$enrollment['progress_percentage'] ?>% teljesítve</small></div><nav><?php foreach($modules as$m):?><strong><?= $e($m['title']) ?></strong><?php foreach($m['lessons']as$l):?><a class="<?= (int)$l['id']===(int)$lesson['id']?'active':'' ?>" href="<?= $e($url('/training/'.$enrollment['id'].'/lessons/'.$l['id'])) ?>"><?= in_array((int)$l['id'],$done,true)?'✓':'○' ?> <?= $e($l['title']) ?></a><?php endforeach;?><?php endforeach;?></nav></aside>
+<main class="learning-player-content"><div class="story-kicker"><?= $e($lesson['lesson_type']) ?></div><h1><?= $e($lesson['title']) ?></h1>
+<?php if($lesson['video_url']):?><div class="ratio ratio-16x9 mb-4"><video controls preload="metadata" data-training-video><source src="<?= $e($lesson['video_url']) ?>"></video></div><?php endif;?>
+<?php foreach($blocks as$block):$type=$block['type']??'';?><section class="training-content-block training-content-block-<?= $e($type) ?>">
+<?php if($type==='heading'):?><h2><?= $e($block['text']??'') ?></h2>
+<?php elseif($type==='rich_text'):?><div class="news-rich-content"><?= $block['html']??'' ?></div>
+<?php elseif(in_array($type,['info','callout','warning','knowledge_check','quiz_question'],true)):?><div class="alert alert-<?= $type==='warning'?'warning':'info' ?>"><?= $block['html']??$e($block['text']??'') ?></div>
+<?php elseif($type==='divider'):?><hr>
+<?php elseif($type==='two_column'):?><div class="row g-4"><div class="col-md-6 news-rich-content"><?= $block['left_html']??'' ?></div><div class="col-md-6 news-rich-content"><?= $block['right_html']??'' ?></div></div>
+<?php elseif(in_array($type,['image','image_text'],true)&&!empty($block['url'])):?><figure class="<?= $type==='image_text'?'row g-3 align-items-center':'' ?>"><img class="img-fluid rounded <?= $type==='image_text'?'col-md-6':'' ?>" src="<?= $e($block['url']) ?>" alt=""><figcaption class="<?= $type==='image_text'?'col-md-6':'' ?>"><?= $block['html']??$e($block['caption']??'') ?></figcaption></figure>
+<?php elseif(in_array($type,['video','media'],true)&&!empty($block['url'])):?><video class="w-100" controls preload="metadata"><source src="<?= $e($block['url']) ?>"></video>
+<?php elseif(in_array($type,['file','download'],true)&&!empty($block['url'])):?><a class="btn btn-outline-primary" href="<?= $e($block['url']) ?>">Dokumentum megnyitása</a>
+<?php else:?><p><?= $e($block['text']??'') ?></p><?php endif;?></section><?php endforeach;?>
+<form method="post" action="<?= $e($url('/training/'.$enrollment['id'].'/lessons/'.$lesson['id'].'/complete')) ?>" class="sticky-action-bar d-flex justify-content-end"><input type="hidden" name="_csrf" value="<?= $e($csrfToken()) ?>"><?php if($lesson['completion_type']==='video_threshold'):?><input type="hidden" name="watch_percentage" value="0" data-video-progress><button class="btn btn-primary" data-video-complete data-required-percentage="<?= (int)$lesson['video_min_percentage'] ?>" disabled>Lecke teljesítése (<?= (int)$lesson['video_min_percentage'] ?>%)</button><?php else:?><button class="btn btn-primary">Lecke teljesítése és tovább</button><?php endif;?></form>
+</main></div>

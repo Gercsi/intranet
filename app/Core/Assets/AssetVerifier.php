@@ -25,6 +25,8 @@ final class AssetVerifier
             'assets/js/admin-tables.js',
             'assets/js/searchable-multiselect.js',
             'assets/js/survey-picker.js',
+            'assets/js/training-player.js',
+            'assets/js/training-editor.js',
         ];
     }
 

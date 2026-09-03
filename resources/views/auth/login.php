@@ -1,6 +1,7 @@
 <div class="auth-panel">
     <div class="auth-brand">
         <img class="auth-brand-logo" src="<?= $e($url('/assets/brand/ace-logo-negative.jpg')) ?>" alt="Aeroplex of Central Europe Ltd.">
+        <span class="auth-generic-brand"><span class="generic-brand-mark">I</span><span>Vállalati intranet</span></span>
         <div class="auth-brand-copy"><span class="auth-brand-name"><?= $e($t('app.name')) ?></span><span><?= $e($locale === 'en' ? 'Employee portal' : 'Munkatársi portál') ?></span></div>
     </div>
     <div class="auth-form-panel">

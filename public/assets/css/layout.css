@@ -5,6 +5,11 @@
 .employee-brand:hover { color: #fff; }
 .brand-logo-full { display: block; width: clamp(8.75rem, 11vw, 10.5rem); height: auto; }
 .brand-logo-mark { display: none; width: 2.75rem; height: 2.25rem; object-fit: contain; background: #fff; border-radius: 2px; }
+.generic-brand { display: none; align-items: center; gap: .65rem; color: #fff; font-size: .92rem; font-weight: 700; letter-spacing: -.01em; }
+.generic-brand-mark { display: grid; width: 2rem; height: 2rem; place-items: center; color: var(--color-primary-active); background: #fff; border-radius: .5rem; font-size: 1rem; font-weight: 850; }
+html:not([data-ui-theme="ace"]) :is(.employee-brand,.admin-topbar-brand) :is(.brand-logo-full,.brand-logo-mark) { display: none; }
+html:not([data-ui-theme="ace"]) :is(.employee-brand,.admin-topbar-brand) .generic-brand { display: inline-flex; }
+html:not([data-ui-theme="ace"]) .offcanvas-brand-mark { display: none; }
 .offcanvas-brand-mark { width: 3.2rem; height: 2.25rem; object-fit: contain; }
 .employee-nav { display: flex; align-items: stretch; }
 .employee-nav-link { display: inline-flex; align-items: center; padding: 0 .9rem; color: #dbe6ef; border-bottom: 3px solid transparent; text-decoration: none; }

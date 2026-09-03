@@ -31,6 +31,9 @@
 .auth-panel { display: grid; grid-template-columns: minmax(15rem, .8fr) minmax(20rem, 1.2fr); overflow: hidden; background: var(--color-surface); border: 1px solid var(--color-border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-sm); }
 .auth-brand { display: flex; min-height: 26rem; padding: 2rem; flex-direction: column; justify-content: space-between; color: #edf6f8; background: var(--ace-blue); }
 .auth-brand-logo { display: block; width: min(100%, 16rem); height: auto; }
+.auth-generic-brand { display: none; align-items: center; gap: .75rem; color: #fff; font-size: 1.05rem; font-weight: 750; }
+html:not([data-ui-theme="ace"]) .auth-brand-logo { display: none; }
+html:not([data-ui-theme="ace"]) .auth-generic-brand { display: flex; }
 .auth-brand-copy { margin-top: 2rem; }
 .auth-brand-name { display: block; margin-bottom: .35rem; color: #fff; font-size: 1.4rem; font-weight: 700; }
 .auth-form-panel { padding: clamp(1.5rem, 4vw, 3rem); align-self: center; }
