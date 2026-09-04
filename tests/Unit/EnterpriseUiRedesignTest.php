@@ -21,6 +21,22 @@ final class EnterpriseUiRedesignTest extends TestCase
         self::assertStringContainsString('class="skip-link"', $layout);
     }
 
+    public function testAdministrationNavigationKeepsRequestedSectionOrderWithoutHighlightedOverview(): void
+    {
+        $layout = (string) file_get_contents(dirname(__DIR__, 2) . '/resources/views/layouts/app.php');
+        $navigation = substr($layout, strpos($layout, '<nav class="admin-navigation">'));
+        $positions = array_map(
+            static fn(string $label): int => (int) strpos($navigation, $label),
+            ["'Overview' : 'Áttekintés'", "'Content' : 'Tartalom'", '<summary>Ticketing</summary>', "'Learning' : 'Oktatás'", "'Bookings' : 'Foglalások'", '<summary>Identity &amp; Organization</summary>', "'System' : 'Rendszer'"]
+        );
+
+        self::assertNotContains(0, $positions);
+        self::assertCount(7, array_unique($positions));
+        self::assertTrue($positions[0] < $positions[1] && $positions[1] < $positions[2] && $positions[2] < $positions[3] && $positions[3] < $positions[4] && $positions[4] < $positions[5] && $positions[5] < $positions[6]);
+        self::assertStringContainsString('<a class="admin-nav-link" href="<?= $e($url(\'/admin/identity\')) ?>">', $navigation);
+        self::assertStringNotContainsString('admin-nav-link<?= $e($isActive(\'/admin/identity\')) ?>', $navigation);
+    }
+
     public function testStylesUseCentralTokensAndContainNoDecorativeGradient(): void
     {
         $root = dirname(__DIR__, 2) . '/public/assets/css/';

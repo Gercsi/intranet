@@ -54,6 +54,24 @@ final class ViewRenderer
         ob_start();
         require $viewFile;
         $content = (string) ob_get_clean();
+
+        // Views and the layout execute in the same method scope. A view-local loop
+        // variable (for example `$t`) must not be able to replace a layout helper.
+        $e = fn (mixed $value): string => $this->escaper->html($value);
+        $t = fn (string $key, array $parameters = []): string => $this->translator->trans($key, $parameters);
+        $url = fn (string $path): string => $this->urls->to($path);
+        $csrfToken = fn (): string => $this->csrf->token();
+        $currentUser = $this->auth->user();
+        $can = fn (string $permission): bool => $this->authorizer?->can($permission) ?? false;
+        $canAny = fn (string $permission): bool => $this->authorizer?->canAny($permission) ?? false;
+        $dateTime = fn (?string $value): string => $formatter->dateTime($value);
+        $dateOnly = fn (?string $value): string => $formatter->date($value);
+        $timeOnly = fn (?string $value): string => $formatter->time($value);
+        $dateTimeInput = fn (?string $value): string => $formatter->input($value);
+        $locale = $this->translator->locale();
+        $uiTheme = $this->themeService?->active() ?? ThemeCatalog::DEFAULT;
+        $uiThemeDefinition = ThemeCatalog::all()[$uiTheme] ?? ThemeCatalog::all()[ThemeCatalog::DEFAULT];
+
         ob_start();
         require $this->file($layout);
         return (string) ob_get_clean();
